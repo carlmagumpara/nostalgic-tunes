@@ -1,0 +1,73 @@
+import React from "react";
+import { render } from "react-dom";
+
+import 'bootstrap/dist/css/bootstrap.min.css';
+import 'react-datetime/css/react-datetime.css';
+import 'src/index.css';
+
+import App from "src/App";
+
+import { ReactReduxFirebaseProvider } from 'react-redux-firebase';
+import { Provider } from 'react-redux';
+import { PersistGate } from 'redux-persist/integration/react';
+import { BrowserRouter } from 'react-router-dom';
+
+import { store, persistor } from 'src/store';
+
+import AuthIsLoaded from 'src/pages/components/AuthIsLoaded';
+
+import firebase from 'firebase/compat/app';
+
+import { AntMessageProvider } from 'src/context/ant-message';
+
+import 'firebase/compat/auth';
+import 'firebase/compat/firestore';
+import 'firebase/compat/storage';
+import 'firebase/compat/database';
+
+import { createFirestoreInstance } from 'redux-firestore';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAIdoCQ0utnpK1fWxcTscXdRpjPueYqVLw",
+  authDomain: "nostalgictunes-ba43e.firebaseapp.com",
+  projectId: "nostalgictunes-ba43e",
+  storageBucket: "nostalgictunes-ba43e.appspot.com",
+  messagingSenderId: "1098443908571",
+  appId: "1:1098443908571:web:4027af8db71ec09efa73fe"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const rrfConfig = {
+  userProfile: 'profiles',
+  presence: 'presence',
+  sessions: 'sessions',
+  useFirestoreForProfile: true,
+};
+
+const rrfProps = {
+  firebase,
+  config: rrfConfig,
+  dispatch: store.dispatch,
+  createFirestoreInstance,
+};
+
+const root = document.getElementById("root");
+
+render((
+  <React.StrictMode>
+    <Provider store={store}>
+      <ReactReduxFirebaseProvider {...rrfProps}>
+        <PersistGate loading={null} persistor={persistor}>
+          <BrowserRouter>
+            <AuthIsLoaded>
+              <AntMessageProvider>
+                <App />
+              </AntMessageProvider>
+            </AuthIsLoaded>
+          </BrowserRouter>
+        </PersistGate>
+      </ReactReduxFirebaseProvider>
+    </Provider>  
+  </React.StrictMode>
+), root);
