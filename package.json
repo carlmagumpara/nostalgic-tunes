@@ -37,7 +37,6 @@
     "react-dom": "^18.3.1",
     "react-dropzone": "^14.2.3",
     "react-google-button": "^0.8.0",
-    "react-google-map-picker": "^1.2.3",
     "react-h5-audio-player": "^3.9.3",
     "react-hook-form": "^7.45.4",
     "react-icons": "^4.10.1",
