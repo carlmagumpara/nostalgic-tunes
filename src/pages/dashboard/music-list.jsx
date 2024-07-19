@@ -1,41 +1,33 @@
 import { useEffect, useState } from 'react';
-import { useFirebase } from 'react-redux-firebase';
-import AudioPlayer from 'react-h5-audio-player';
-import 'react-h5-audio-player/lib/styles.css';
+import { useFirebase, useFirestoreConnect } from 'react-redux-firebase';
+import { useSelector } from 'react-redux';
+import { ListGroup } from 'react-bootstrap';
 import MusicItem from './music-item';
 
 const filesPath = 'musics';
 
 function MusicList() {
+  const auth = useSelector(state => state.firebase.auth);
   const firebase = useFirebase();
-  const [data, setData] = useState([]);
 
-  useEffect(() => {
-    const getFiles = async () => {
-      const { items } = await firebase.storage().ref().child(filesPath).listAll();
+  useFirestoreConnect([
+    { 
+      collection: 'profiles',
+      doc: auth.uid,
+      subcollections: [
+        {
+          collection: 'musics',
+        }
+      ],
+      storeAs: `musics-${auth.uid}`,
+    },
+  ]);
 
-      items.forEach(async (item) => {
-        const url = await item.getDownloadURL();
-        setData(state => [...state, url]);
-      });
-    };
+  const { musics } = useSelector(({ firestore }) => ({
+    musics: firestore.ordered[`musics-${auth.uid}`],
+  }));
 
-    getFiles();
-  }, []);
-
-  return (
-    <>
-      {data.map(item => <MusicItem url={item} /> )}
-
-{/*      {data.map(item => (
-        <AudioPlayer
-          autoPlay
-          src={item}
-          onPlay={e => console.log("onPlay")}
-        />
-      ))}*/}
-    </>
-  );
+  return <ListGroup>{(musics ?? []).map(item => <MusicItem key={item.id} item={item} />)}</ListGroup>;
 }
 
 export default MusicList;

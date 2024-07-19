@@ -12,6 +12,7 @@ import './Wrapper.scss';
 import { confirm } from 'src/shared/confirm';
 import Loader from 'src/shared/loader';
 import { useAntMessage } from 'src/context/ant-message';
+import { MusicPlayerProvider } from 'src/context/music-player';
 
 function Wrapper() {
   const firebase = useFirebase();
@@ -21,9 +22,9 @@ function Wrapper() {
   const antMessage = useAntMessage();
   
   return (
-    <>
+    <MusicPlayerProvider>
       <Navbar>
-        <Container>
+        <Container fluid>
           <Navbar.Brand href="#home"><img src={logo} width={40} /></Navbar.Brand>
           <Navbar.Toggle aria-controls="basic-navbar-nav" />
           <Navbar.Collapse className="justify-content-end">
@@ -54,10 +55,10 @@ function Wrapper() {
           </Navbar.Collapse>
         </Container>
       </Navbar>
-      <Container fluid>
+      <Container>
         <Outlet />
       </Container>
-    </>
+    </MusicPlayerProvider>
   )
 }
 

@@ -1,5 +1,5 @@
-import React from "react";
-import { render } from "react-dom";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'react-datetime/css/react-datetime.css';
@@ -52,10 +52,10 @@ const rrfProps = {
   createFirestoreInstance,
 };
 
-const root = document.getElementById("root");
+const root = createRoot(document.getElementById("root"));
 
-render((
-  <React.StrictMode>
+root.render(
+  // <StrictMode>
     <Provider store={store}>
       <ReactReduxFirebaseProvider {...rrfProps}>
         <PersistGate loading={null} persistor={persistor}>
@@ -69,5 +69,5 @@ render((
         </PersistGate>
       </ReactReduxFirebaseProvider>
     </Provider>  
-  </React.StrictMode>
-), root);
+  // </StrictMode>
+);

@@ -5,10 +5,10 @@ import MusicList from './music-list';
 
 function Index() {
   return (
-    <Container>
+    <>
       <MusicUploader />
       <MusicList />
-    </Container>
+    </>
   );
 }
 

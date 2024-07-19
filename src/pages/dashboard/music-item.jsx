@@ -1,34 +1,44 @@
 import { useEffect } from 'react';
+import { ListGroup, Button } from 'react-bootstrap';
+import { FaPlay, FaPause } from "react-icons/fa";
 
-// import jsmediatags from 'jsmediatags'
+import { useMusicPlayer } from 'src/context/music-player';
 
-function MusicItem({ url }) {
+function MusicItem({ item }) {
+	const {  player, playlist, setPlaylist } = useMusicPlayer();
 
-	useEffect(() => {
+	return (
+		<ListGroup.Item className="d-flex justify-content-between align-items-center">
+			<div className="d-flex mb-3">
+			  <div className="flex-shrink-0">
+			    <img style={{ width: 80 }} src={item.pictureBase64} alt="..." />
+			  </div>
+			  <div className="flex-grow-1 ms-3">
+			    <h5>{item.title}</h5>
+			    <p className="mb-0">{item.album}</p>
+			    <p className="mb-0">{item.artist}</p>
+			  </div>
+			</div>
+			<Button
+				className="rounded-circle"
+				style={{ width: 50, height: 50 }}
+				onClick={() => {
+					if (playlist?.current?.id === item.id) {
+						// Pause
 
-		// jsmediatags.Config.setDisallowedXhrHeaders(['If-Modified-Since', 'Range']);
-
-		// jsmediatags.read("https://www.learningcontainer.com/download/sample-mp3-file/?wpdmdl=1676&refresh=62dff4e924c561658844393", {
-		//   onSuccess: function(tag) {
-		//     console.log(tag);
-		//   },
-		//   onError: function(error) {
-		//     console.log(error);
-		//   }
-		// });
-
-		// jsmediatags.read(url, {
-		//   onSuccess: function(tag) {
-		//     console.log(tag);
-		//   },
-		//   onError: function(error) {
-		//     console.log(':(', error);
-		//   }
-		// });
-
-	})
-
-	return <p>{url}</p>
+						console.log( player.current );
+					} else {
+						setPlaylist(prevState => ({
+							...prevState,
+							current: item,
+						}));
+					}
+				}}
+			>
+				{playlist?.current?.id === item.id ? <FaPause /> : <FaPlay />}
+			</Button>
+		</ListGroup.Item>
+	)
 }
 
 export default MusicItem;

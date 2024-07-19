@@ -19,7 +19,7 @@ function Index() {
     <Container className="pt-5">
       <Row className="d-flex align-items-center">
         <Col md={{ span: 4, offset: 4 }}>
-          <Card className="mb-5 mt-5">
+          <Card className="border-0">
             <Card.Body>
               <div className="p-3 text-center">
                 <img src={logo} width={100} className="mb-3" />
