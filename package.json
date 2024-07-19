@@ -32,7 +32,7 @@
     "react": "^18.3.1",
     "react-bootstrap": "^2.8.0",
     "react-bootstrap-sidebar-menu": "^2.0.3",
-    "react-confirm": "^0.1.27",
+    "react-confirm": "^0.3.0-7",
     "react-datetime": "^3.2.0",
     "react-dom": "^18.3.1",
     "react-dropzone": "^14.2.3",
