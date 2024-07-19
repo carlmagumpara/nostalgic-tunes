@@ -27,6 +27,8 @@ function MusicItem({ item }) {
 						// Pause
 
 						console.log( player.current );
+
+						
 					} else {
 						setPlaylist(prevState => ({
 							...prevState,
