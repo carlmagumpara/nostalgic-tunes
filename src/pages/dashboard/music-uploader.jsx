@@ -65,8 +65,6 @@ function MusicUploader() {
 		})
 	};
 
-	console.log( ['audio/mp3', 'audio/mpeg', 'audio/x-m4a'].join(',') )
-
   return (
   	<div className="mb-5">
   		<h4>Upload MP3 or M4A File</h4>
