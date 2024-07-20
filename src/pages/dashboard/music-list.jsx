@@ -35,7 +35,7 @@ function MusicList() {
 
   return (
     <>
-      <h4>Your Playlist ({musics.length})</h4>
+      <h4>Your Playlist ({(musics ?? []).length})</h4>
       <ListGroup 
         className="mb-5"
       >
