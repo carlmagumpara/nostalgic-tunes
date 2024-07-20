@@ -44,7 +44,7 @@ function MusicUploader() {
 	};
 
   return (
-  	<div className="mb-5">
+  	<div className="mb-5 bg-white">
 			<Dropzone onDrop={onDrop}>
 			  {({getRootProps, getInputProps}) => (
 			    <section className="border p-5 text-center">

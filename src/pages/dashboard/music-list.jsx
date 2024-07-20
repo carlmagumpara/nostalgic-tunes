@@ -3,12 +3,13 @@ import { useFirebase, useFirestoreConnect } from 'react-redux-firebase';
 import { useSelector } from 'react-redux';
 import { ListGroup } from 'react-bootstrap';
 import MusicItem from './music-item';
-
-const filesPath = 'musics';
+import { useMusicPlayer } from 'src/context/music-player';
 
 function MusicList() {
   const auth = useSelector(state => state.firebase.auth);
   const firebase = useFirebase();
+
+  const { player, current, setCurrent, status, playlist, setPlaylist } = useMusicPlayer();
 
   useFirestoreConnect([
     { 
@@ -27,7 +28,25 @@ function MusicList() {
     musics: firestore.ordered[`musics-${auth.uid}`],
   }));
 
-  return <ListGroup>{(musics ?? []).map(item => <MusicItem key={item.id} item={item} />)}</ListGroup>;
+  const onSelect = (item, index) => {
+    setCurrent(index);
+    setPlaylist(musics ?? []);
+  };
+
+  return (
+    <ListGroup 
+      className="mb-5"
+    >
+      {(musics ?? []).map((item, index) => (
+        <MusicItem 
+          key={item.id} 
+          index={index}
+          item={item} 
+          onSelect={onSelect} 
+        />
+      ))}
+    </ListGroup>
+  );
 }
 
 export default MusicList;

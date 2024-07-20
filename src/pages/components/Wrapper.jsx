@@ -20,7 +20,7 @@ function Wrapper() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const antMessage = useAntMessage();
-
+  
   return (
     <MusicPlayerProvider>
       <Navbar fixed="top" className="bg-white border-bottom">
@@ -32,7 +32,11 @@ function Wrapper() {
               <Loader />
             ) : (
               <>
-                <NavDropdown title={<span>{auth.displayName} <img src={auth.photoURL} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" /></span>} id="basic-nav-dropdown">
+                <NavDropdown 
+                  title={<span><img src={auth.photoURL} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" /> {auth.displayName?.split(' ')?.[0] ?? auth.uid}</span>} 
+                  id="basic-nav-dropdown"
+                  align="end"
+                >
                   <NavDropdown.Item as={Link} to="/">
                     <FaHome /> Dashboard
                   </NavDropdown.Item>
