@@ -20,20 +20,20 @@ function Wrapper() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const antMessage = useAntMessage();
-  
+
   return (
     <MusicPlayerProvider>
-      <Navbar>
+      <Navbar fixed="top" className="bg-white border-bottom">
         <Container fluid>
-          <Navbar.Brand href="#home"><img src={logo} width={40} /></Navbar.Brand>
+          <Navbar.Brand href="#home"><img src={logo} width={40} /> Nostalgic Tunes</Navbar.Brand>
           <Navbar.Toggle aria-controls="basic-navbar-nav" />
           <Navbar.Collapse className="justify-content-end">
             {!isLoaded(auth) ? (
               <Loader />
             ) : (
               <>
-                <NavDropdown title={<span>Signed in as: {auth.displayName} <img src={auth.photoURL} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" /></span>} id="basic-nav-dropdown">
-                  <NavDropdown.Item as={Link} to="/dashboard">
+                <NavDropdown title={<span>{auth.displayName} <img src={auth.photoURL} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" /></span>} id="basic-nav-dropdown">
+                  <NavDropdown.Item as={Link} to="/">
                     <FaHome /> Dashboard
                   </NavDropdown.Item>
                   <NavDropdown.Divider />
@@ -43,7 +43,7 @@ function Wrapper() {
                         await dispatch({ type: 'USER_LOGOUT' });
                         await firebase.logout();
                         antMessage.success('Logout Successfully!');
-                        navigate('/');
+                        navigate('/login');
                       }
                     }}
                   >
@@ -55,9 +55,11 @@ function Wrapper() {
           </Navbar.Collapse>
         </Container>
       </Navbar>
-      <Container>
-        <Outlet />
-      </Container>
+      <div style={{ paddingTop: 100 }}>
+        <Container>
+          <Outlet />
+        </Container>
+      </div>
     </MusicPlayerProvider>
   )
 }

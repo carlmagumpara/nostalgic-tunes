@@ -4,9 +4,10 @@ import { persistStore, persistReducer } from 'redux-persist';
 import storage from 'redux-persist/lib/storage';
 import logger from 'redux-logger';
 import appReducer, { servicesMiddlware } from './reducers';
+import { name as key } from '../package.json';
 
 const persistConfig = {
-  key: 'qcbseas',
+  key,
   storage
 };
 

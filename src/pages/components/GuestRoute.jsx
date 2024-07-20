@@ -9,7 +9,7 @@ const GuestRoute = () => {
 
   if (!isLoaded(auth)) return <LogoLoader />;
 
-  return auth.isEmpty ? <Outlet /> : <Navigate to="/dashboard" />;
+  return auth.isEmpty ? <Outlet /> : <Navigate to="/" />;
 }
 
 export default GuestRoute;

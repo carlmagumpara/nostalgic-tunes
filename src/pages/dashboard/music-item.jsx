@@ -5,40 +5,37 @@ import { FaPlay, FaPause } from "react-icons/fa";
 import { useMusicPlayer } from 'src/context/music-player';
 
 function MusicItem({ item }) {
-	const {  player, playlist, setPlaylist } = useMusicPlayer();
+	const { player, current, setCurrent, status } = useMusicPlayer();
 
 	return (
-		<ListGroup.Item className="d-flex justify-content-between align-items-center">
-			<div className="d-flex mb-3">
+		<ListGroup.Item 
+			action  
+			className={`d-flex justify-content-between align-items-center ${current?.id === item.id ? 'bg-danger bg-gradient' : 'bg-white'}`}
+			onClick={() => {
+				if (current?.id === item.id) {
+
+					console.log('player', player.current);
+
+					if (status === 'Playing') {
+						player.current.audio.current.pause();
+					} else {
+						player.current.audio.current.play();
+					}
+				} else {
+					setCurrent(item);
+				}
+			}}
+		>
+			<div className="d-flex">
 			  <div className="flex-shrink-0">
-			    <img style={{ width: 80 }} src={item.pictureBase64} alt="..." />
+			    <img style={{ width: 40 }} src={item.pictureBase64} alt="..." />
 			  </div>
 			  <div className="flex-grow-1 ms-3">
-			    <h5>{item.title}</h5>
-			    <p className="mb-0">{item.album}</p>
-			    <p className="mb-0">{item.artist}</p>
+			    <h6>{item.title}</h6>
+			    <p className="mb-0">{item.artist} | {item.album}</p>
 			  </div>
 			</div>
-			<Button
-				className="rounded-circle"
-				style={{ width: 50, height: 50 }}
-				onClick={() => {
-					if (playlist?.current?.id === item.id) {
-						// Pause
-
-						console.log( player.current );
-
-						
-					} else {
-						setPlaylist(prevState => ({
-							...prevState,
-							current: item,
-						}));
-					}
-				}}
-			>
-				{playlist?.current?.id === item.id ? <FaPause /> : <FaPlay />}
-			</Button>
+			<FaPlay />
 		</ListGroup.Item>
 	)
 }

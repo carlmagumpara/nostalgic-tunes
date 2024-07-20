@@ -21,8 +21,9 @@ function Index() {
         <Col md={{ span: 4, offset: 4 }}>
           <Card className="border-0">
             <Card.Body>
-              <div className="p-3 text-center">
-                <img src={logo} width={100} className="mb-3" />
+              <div className="p-3 text-center mb-5">
+                <img src={logo} width={300} />
+                <h3>Nostalgic Tunes</h3>
               </div>
               <div className="d-flex justify-content-center align-items-center">
                 <GoogleButton 
@@ -32,7 +33,7 @@ function Index() {
             </Card.Body>
           </Card>
           <div className="text-center  p-3 mt-5">
-            <p className="lead">Copyright © 2023</p>
+            <p className="lead">Copyright © 2023 | carlmagumpara</p>
           </div>
         </Col>
       </Row>

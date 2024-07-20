@@ -11,7 +11,6 @@ import Wrapper from 'src/pages/components/Wrapper';
 
 // Pages
 import NotFound from 'src/pages/not-found';
-import Landing from 'src/pages/landing';
 import Login from 'src/pages/login';
 import Dashboard from 'src/pages/dashboard';
 
@@ -20,14 +19,13 @@ function App() {
     <div className="App">
       <Routes>
         <Route path='*' element={<NotFound />} />
-        <Route element={<PrivateRoute />}>
-          <Route element={<Wrapper />}>
-            <Route path="dashboard" element={<Dashboard />} />
-          </Route>
-        </Route>
         <Route element={<GuestRoute />}>
           <Route path="login" element={<Login />} />
-          <Route path="/" element={<Landing/>} />
+        </Route>
+        <Route element={<PrivateRoute />}>
+          <Route element={<Wrapper />}>
+            <Route path="/" element={<Dashboard />} />
+          </Route>
         </Route>
       </Routes>
     </div>

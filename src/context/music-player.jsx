@@ -7,22 +7,31 @@ const Context = createContext();
 
 export const MusicPlayerProvider = ({ children }) => {
   const player = useRef(null);
-  const [playlist, setPlaylist] = useState({
-    current: null,
-    queue: [],
-  });
+  const [current, setCurrent] = useState(null);
+  const [status, setStatus] = useState('Stopped'); // Playing, Paused
+
+  useEffect(() => {
+    document.title = current ? `${current?.title} - ${current?.artist} (${status})` : 'Nostalgic Tunes';
+  }, [current, status]);
+
+  console.log('status', status);
 
   return (
     <Context.Provider
-      value={{ player, playlist, setPlaylist }}
+      value={{ player, current, setCurrent, status }}
     >
-      {children}
-      <Navbar fixed="bottom">
+      <div style={{ paddingBottom: 200 }}>
+        {children}
+      </div>
+      <Navbar fixed="bottom" className="bg-white p-0">
         <AudioPlayer
           ref={player}
           autoPlay
-          src={playlist?.current?.fileUrl ?? ''}
-          onPlay={e => console.log("onPlay")}
+          src={current?.fileUrl ?? ''}
+          onPlay={e => setStatus('Playing')}
+          onPause={() => setStatus('Paused')}
+          onEnded={() => setStatus('Ended')}
+          onLoadedMetaData={e => console.log("onLoadedMetaData", e)}
         />
       </Navbar>
     </Context.Provider>
