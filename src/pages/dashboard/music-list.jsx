@@ -34,18 +34,21 @@ function MusicList() {
   };
 
   return (
-    <ListGroup 
-      className="mb-5"
-    >
-      {(musics ?? []).map((item, index) => (
-        <MusicItem 
-          key={item.id} 
-          index={index}
-          item={item} 
-          onSelect={onSelect} 
-        />
-      ))}
-    </ListGroup>
+    <>
+      <h4>Your Playlist</h4>
+      <ListGroup 
+        className="mb-5"
+      >
+        {(musics ?? []).map((item, index) => (
+          <MusicItem 
+            key={item.id} 
+            index={index}
+            item={item} 
+            onSelect={onSelect} 
+          />
+        ))}
+      </ListGroup>
+    </>
   );
 }
 
