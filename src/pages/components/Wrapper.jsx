@@ -39,7 +39,7 @@ function Wrapper() {
               <Loader />
             ) : (
               <>
-                <Button className="me-3" onClick={handleShow}>
+                <Button className="me-3" size="sm" onClick={handleShow}>
                   <FaUpload /> Upload
                 </Button>
                 <NavDropdown 

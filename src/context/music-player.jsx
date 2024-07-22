@@ -5,16 +5,19 @@ import { MdOutlineShuffle, MdQueueMusic } from 'react-icons/md';
 import logo from 'src/assets/logo.png';
 import 'react-h5-audio-player/lib/styles.css';
 import MusicItem from 'src/pages/dashboard/music-item';
+import DraggableList from 'src/pages/dashboard/dragabble';
+import { useMediaQuery } from 'react-responsive';
 
 const Context = createContext();
 
 export const MusicPlayerProvider = ({ children }) => {
-  const player = useRef(null);
+  const player = useRef(undefined);
   const [current, setCurrent] = useState(0);
   const [playlist, setPlaylist] = useState([]);
   const [status, setStatus] = useState('Stopped'); // Playing, Paused
   const [shuffle, setShuffle] = useState(false);
   const [show, setShow] = useState(false);
+  const isTabletOrMobile = useMediaQuery({ query: '(max-width: 1224px)' });
 
   const handleClose = () => setShow(false);
 
@@ -51,17 +54,27 @@ export const MusicPlayerProvider = ({ children }) => {
     }
   };
 
-  const onSelect = (item, index) => {
-    setCurrent(index);
-    setPlaylist((playlist ?? []).filter((item, _index) => _index >= current));
-  };
-
-  const shuffleArray = (arr) => {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
+  const shuffleRange = (array, startIndex, endIndex) => {
+    // Validate input range
+    if (startIndex < 0 || endIndex >= array.length || startIndex >= endIndex) {
+        throw new Error('Invalid range specified');
     }
-    return arr;
+    
+    // Extract the range to shuffle
+    const rangeToShuffle = array.slice(startIndex, endIndex + 1);
+    
+    // Fisher-Yates shuffle algorithm
+    for (let i = rangeToShuffle.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rangeToShuffle[i], rangeToShuffle[j]] = [rangeToShuffle[j], rangeToShuffle[i]];
+    }
+    
+    // Place the shuffled range back into the original array
+    for (let i = startIndex, j = 0; i <= endIndex; i++, j++) {
+        array[i] = rangeToShuffle[j];
+    }
+    
+    return array;
   }
 
   return (
@@ -87,7 +100,7 @@ export const MusicPlayerProvider = ({ children }) => {
           </div>
           <AudioPlayer
             ref={player}
-            layout="horizontal"
+            layout={isTabletOrMobile ? 'stacked' : 'horizontal'}
             autoPlay
             src={playlist[current]?.fileUrl ?? ''}
             onPlay={onPlay}
@@ -105,13 +118,7 @@ export const MusicPlayerProvider = ({ children }) => {
                   <Button
                     variant="link"
                     style={{ color: '#aeaeae' }}
-                    onClick={() => {
-                      // setShuffle(!shuffle);
-                      // setCurrent(0);
-                      // setPlaylist(moveIndexToBeginning(playlist, current));
-
-                      setPlaylist(shuffleArray(playlist));
-                    }}
+                    onClick={() => setPlaylist(shuffleRange([...playlist], current + 1, playlist.length - 1))}
                   >
                     <MdOutlineShuffle size={26} />
                   </Button>
@@ -130,22 +137,17 @@ export const MusicPlayerProvider = ({ children }) => {
           />
         </div>
       </Navbar>
-      <Offcanvas show={show} onHide={handleClose} placement="end">
+      <Offcanvas show={show} onHide={handleClose} placement="end" size="md" backdrop={false}>
         <Offcanvas.Header closeButton>
           <Offcanvas.Title>Queue</Offcanvas.Title>
         </Offcanvas.Header>
         <Offcanvas.Body>
-          <ListGroup 
-            className="mb-5"
-          >
-            {(playlist ?? []).filter((item, _index) => _index >= current).map((item, index) => (
-              <MusicItem 
-                key={item.id} 
-                index={index}
-                item={item} 
-                onSelect={onSelect} 
-              />
-            ))}
+          <ListGroup className="mb-3">
+            <DraggableList
+              key={JSON.stringify(playlist ?? [])}
+              data={(playlist ?? [])}
+              onIndeChanged={items => setPlaylist(items)}
+            />
           </ListGroup>
         </Offcanvas.Body>
       </Offcanvas>

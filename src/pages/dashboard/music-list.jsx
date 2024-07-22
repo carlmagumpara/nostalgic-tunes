@@ -18,14 +18,14 @@ function MusicList() {
       subcollections: [
         {
           collection: 'musics',
-          orderBy: ['created_at', 'desc'],
+          orderBy: ['title', 'asc'],
         }
       ],
-      storeAs: `musics`,
+      storeAs: `musics-${auth.uid}`,
     },
   ]);
 
-  const musics = useSelector(({ firestore }) => firestore.ordered[`musics`]);
+  const musics = useSelector(({ firestore }) => firestore.ordered[`musics-${auth.uid}`]);
 
   const onSelect = (item, index) => {
     setCurrent(index);
