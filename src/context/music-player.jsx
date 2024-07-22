@@ -76,7 +76,7 @@ export const MusicPlayerProvider = ({ children }) => {
           <div className="d-flex justify-content-between align-items-center p-3">
             <div className="d-flex">
               <div className="flex-shrink-0">
-                <img style={{ width: 40 }} src={playlist[current]?.pictureBase64 ?? logo} alt="..." />
+                <img style={{ width: 40 }} src={playlist[current]?.picture ?? logo} alt="..." />
               </div>
               <div className="flex-grow-1 ms-3">
                 <h6 className="mb-0">{playlist[current]?.title ?? 'Title'}</h6>

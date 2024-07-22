@@ -33,7 +33,8 @@ const firebaseConfig = {
   projectId: "nostalgictunes-ba43e",
   storageBucket: "nostalgictunes-ba43e.appspot.com",
   messagingSenderId: "1098443908571",
-  appId: "1:1098443908571:web:4027af8db71ec09efa73fe"
+  appId: "1:1098443908571:web:4027af8db71ec09efa73fe",
+  databaseURL: "https://nostalgictunes-ba43e-default-rtdb.asia-southeast1.firebasedatabase.app",
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -54,8 +55,15 @@ const rrfProps = {
 
 const root = createRoot(document.getElementById("root"));
 
+const error = console.error;
+
+console.error = (...args) => {
+  if (/defaultProps/.test(args[0])) return;
+  error(...args);
+};
+
 root.render(
-  // <StrictMode>
+  <StrictMode>
     <Provider store={store}>
       <ReactReduxFirebaseProvider {...rrfProps}>
         <PersistGate loading={null} persistor={persistor}>
@@ -69,5 +77,5 @@ root.render(
         </PersistGate>
       </ReactReduxFirebaseProvider>
     </Provider>  
-  // </StrictMode>
+  </StrictMode>
 );

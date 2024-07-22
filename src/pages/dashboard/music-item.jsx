@@ -26,7 +26,7 @@ function MusicItem({ isBigArt = false, index, item, onSelect }) {
 		>
 			<div className="d-flex">
 			  <div className="flex-shrink-0">
-			    <img style={{ width: 40 }} src={item.pictureBase64} alt="..." />
+			    <img style={{ width: 40 }} src={item.picture} alt="..." />
 			  </div>
 			  <div className="flex-grow-1 ms-3">
 			    <h6 className={`mb-0 ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.title}</h6>
