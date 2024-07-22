@@ -7,7 +7,7 @@ import appReducer, { servicesMiddlware } from './reducers';
 import { name as key } from '../package.json';
 
 const persistConfig = {
-  key,
+  key: `${key}-mode-${import.meta.env['DEV'] ? 'true' : 'false'}`,
   storage
 };
 
