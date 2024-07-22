@@ -34,7 +34,7 @@ const firebaseConfig = {
   storageBucket: "nostalgictunes-ba43e.appspot.com",
   messagingSenderId: "1098443908571",
   appId: "1:1098443908571:web:4027af8db71ec09efa73fe",
-  databaseURL: "https://nostalgictunes-ba43e-default-rtdb.asia-southeast1.firebasedatabase.app",
+  // databaseURL: "https://nostalgictunes-ba43e-default-rtdb.asia-southeast1.firebasedatabase.app",
 };
 
 firebase.initializeApp(firebaseConfig);
