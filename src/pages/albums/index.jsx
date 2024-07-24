@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link  } from 'react-router-dom';
 import { useFirebase, useFirestoreConnect } from 'react-redux-firebase';
 import { useSelector } from 'react-redux';
 import { Card, ListGroup } from 'react-bootstrap';
@@ -53,7 +54,7 @@ function Index() {
                   <img style={{ width: 40 }} src={items[item]?.[0]?.picture} alt="..." />
                 </div>
                 <div className="flex-grow-1 ms-3">
-                  <h6 className={`mb-0 small `}>{item}</h6>
+                  <h6 className={`mb-0 small`}><Link to={`/albums?artist=${items[item]?.[0]?.artist}`}>{item}</Link></h6>
                   <p className={`mb-0 small text-secondary `}>{items[item]?.[0]?.artist}</p>
                 </div>
               </div>

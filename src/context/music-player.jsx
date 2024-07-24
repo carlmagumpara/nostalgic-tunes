@@ -12,7 +12,6 @@ const Context = createContext();
 
 export const MusicPlayerProvider = ({ children }) => {
   const player_ref = useRef(null);
-  const [player, setPlayer] = useState(null);
   const [current, setCurrent] = useState(0);
   const [playlist, setPlaylist] = useState([]);
   const [status, setStatus] = useState('Stopped'); // Playing, Paused
@@ -53,14 +52,6 @@ export const MusicPlayerProvider = ({ children }) => {
     }
 
   }, [current, status, playlist]);
-
-  useEffect(() => {
-    if (!player_ref.current) {
-      return;
-    }
-
-    setPlayer(player_ref.current);
-  }, []);
 
   const onPlay = () => {
 
@@ -110,7 +101,7 @@ export const MusicPlayerProvider = ({ children }) => {
 
   return (
     <Context.Provider
-      value={{ player, current, setCurrent, status, playlist, setPlaylist }}
+      value={{ player: player_ref.current ?? null, current, setCurrent, status, playlist, setPlaylist }}
     >
       <div style={{ paddingBottom: 200 }}>
         {children}
@@ -130,7 +121,7 @@ export const MusicPlayerProvider = ({ children }) => {
             {status}
           </div>
           <AudioPlayer
-            ref={player}
+            ref={player_ref}
             layout={isTabletOrMobile ? 'stacked' : 'horizontal'}
             autoPlay
             src={playlist[current]?.fileUrl ?? ''}
@@ -186,4 +177,4 @@ export const MusicPlayerProvider = ({ children }) => {
   );
 };
 
-export const useMusicPlayer = () => useContext(Context);
+export const useMusicPlayer = () => useContext(Context) || {};
