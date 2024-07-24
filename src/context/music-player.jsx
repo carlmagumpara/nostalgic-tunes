@@ -11,7 +11,8 @@ import { useMediaQuery } from 'react-responsive';
 const Context = createContext();
 
 export const MusicPlayerProvider = ({ children }) => {
-  const player = useRef(undefined);
+  const player_ref = useRef(null);
+  const [player, setPlayer] = useState(null);
   const [current, setCurrent] = useState(0);
   const [playlist, setPlaylist] = useState([]);
   const [status, setStatus] = useState('Stopped'); // Playing, Paused
@@ -25,7 +26,41 @@ export const MusicPlayerProvider = ({ children }) => {
 
   useEffect(() => {
     document.title = playlist[current] ? `${playlist[current]?.title} - ${playlist[current]?.artist}` : 'Nostalgic Tunes';
-  }, [current, status]);
+
+    if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+            title: playlist[current]?.title,
+            artist: playlist[current]?.artist,
+            album: playlist[current]?.album,
+            artwork: playlist[current]?.picture ? [
+              {
+                src: playlist[current]?.picture,
+                // sizes: '256x256,384x384,512x512',
+                // type: 'image/jpeg',
+              },
+            ] : []
+        });
+
+        navigator.mediaSession.setActionHandler('play', () => player?.audio.current.play());
+        navigator.mediaSession.setActionHandler('pause', () => player?.audio.current.pause());
+        navigator.mediaSession.setActionHandler('stop', () => player?.audio.current.stop());
+        // navigator.mediaSession.setActionHandler('seekbackward', () => { /* Code excerpted. */ });
+        // navigator.mediaSession.setActionHandler('seekforward', () => { /* Code excerpted. */ });
+        // navigator.mediaSession.setActionHandler('seekto', () => { /* Code excerpted. */ });
+        navigator.mediaSession.setActionHandler('previoustrack', () => onClickPrevious());
+        navigator.mediaSession.setActionHandler('nexttrack', () => onClickNext());
+        // navigator.mediaSession.setActionHandler('skipad', () => { /* Code excerpted. */ });
+    }
+
+  }, [current, status, playlist]);
+
+  useEffect(() => {
+    if (!player_ref.current) {
+      return;
+    }
+
+    setPlayer(player_ref.current);
+  }, []);
 
   const onPlay = () => {
 
@@ -55,23 +90,19 @@ export const MusicPlayerProvider = ({ children }) => {
   };
 
   const shuffleRange = (array, startIndex, endIndex) => {
-    // Validate input range
     if (startIndex < 0 || endIndex >= array.length || startIndex >= endIndex) {
-        throw new Error('Invalid range specified');
+      throw new Error('Invalid range specified');
     }
-    
-    // Extract the range to shuffle
+
     const rangeToShuffle = array.slice(startIndex, endIndex + 1);
-    
-    // Fisher-Yates shuffle algorithm
+
     for (let i = rangeToShuffle.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [rangeToShuffle[i], rangeToShuffle[j]] = [rangeToShuffle[j], rangeToShuffle[i]];
+      const j = Math.floor(Math.random() * (i + 1));
+      [rangeToShuffle[i], rangeToShuffle[j]] = [rangeToShuffle[j], rangeToShuffle[i]];
     }
     
-    // Place the shuffled range back into the original array
     for (let i = startIndex, j = 0; i <= endIndex; i++, j++) {
-        array[i] = rangeToShuffle[j];
+      array[i] = rangeToShuffle[j];
     }
     
     return array;
@@ -92,8 +123,8 @@ export const MusicPlayerProvider = ({ children }) => {
                 <img style={{ width: 40 }} src={playlist[current]?.picture ?? logo} alt="..." />
               </div>
               <div className="flex-grow-1 ms-3">
-                <h6 className="mb-0">{playlist[current]?.title ?? 'Title'}</h6>
-                <p className="mb-0">{playlist[current]?.artist ?? 'Artist'} | {playlist[current]?.album ?? 'Album'}</p>
+                <h6 className="mb-0 small">{playlist[current]?.title ?? 'Title'}</h6>
+                <p className="mb-0 small">{playlist[current]?.artist ?? 'Artist'} | {playlist[current]?.album ?? 'Album'}</p>
               </div>
             </div>
             {status}

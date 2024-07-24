@@ -12,41 +12,51 @@ const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item,
 		const minutes = Math.floor(parseFloat(seconds) / 60);
 		const remainingSeconds = Math.round(parseFloat(seconds) % 60);
 		return `${minutes}:${remainingSeconds}`;
-	}
+	};
 
+	const action = () => {
+		if (playlist[current]?.id  === item.id) {
+			if (status === 'Playing') {
+				player?.audio.current.pause();
+			} else {
+				player?.audio.current.play();
+			}
+		} else {
+			onSelect(item, index);
+		}
+	};
 
 	return (
-		<>
-			<ListGroup.Item 
-				ref={ref}
-				{...dndProps}
-				action  
-				className={`rounded-0 d-flex justify-content-between align-items-center ${isCurrent ? 'bg-success bg-gradient' : 'bg-white'}`}
-				onClick={() => {
-					if (playlist[current]?.id  === item.id) {
-						if (status === 'Playing') {
-							player.current.audio.current.pause();
-						} else {
-							player.current.audio.current.play();
-						}
-					} else {
-						onSelect(item, index);
-					}
-				}}
+		<ListGroup.Item 
+			{...dndProps}
+			ref={ref}
+			className={`rounded-0 d-flex justify-content-between align-items-center ${isCurrent ? 'bg-primary bg-gradient' : 'bg-white'}`}
+		>
+			<div className="d-flex">
+			  <div className="flex-shrink-0">
+			    <img style={{ width: 40 }} src={item.picture} alt="..." />
+			  </div>
+			  <div className="flex-grow-1 ms-3">
+			    <h6 className={`mb-0 small ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.title}</h6>
+			    <p className={`mb-0 small text-secondary ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.artist} | {item.album} | {secondsToMinutes(item.duration)}</p>
+			  </div>
+			</div>
+			<div
+				as="button"
+				onClick={action} 
 			>
-				<div className="d-flex">
-				  <div className="flex-shrink-0">
-				    <img style={{ width: 40 }} src={item.picture} alt="..." />
-				  </div>
-				  <div className="flex-grow-1 ms-3">
-				    <h6 className={`mb-0 ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.title}</h6>
-				    <p className={`mb-0 text-secondary ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.artist} | {item.album} | {secondsToMinutes(item.duration)}</p>
-				  </div>
-				</div>
-				{(status === 'Playing' && isCurrent) ? <FaPause color="#ffffff" size={26} /> : null}
-				{(status === 'Paused' && isCurrent) ? <FaPlay color="#ffffff" size={26} /> : null}
-			</ListGroup.Item>
-		</>
+				{(status === 'Playing' && isCurrent) ? (
+					<FaPause 
+						color="#ffffff"
+						size={23} 
+					/>
+				) : (
+					<FaPlay 
+						size={23} 
+					/>
+				)}
+			</div>
+		</ListGroup.Item>
 	)
 });
 

@@ -20,15 +20,11 @@ function Index() {
         <Col md={{ span: 4, offset: 4 }}>
           <div className="p-3 text-center mb-5">
             <img src={logo} width={300} height={300} />
-            <h3>Nostalgic Tunes</h3>
           </div>
           <div className="d-flex justify-content-center align-items-center">
             <GoogleButton 
               onClick={loginWithGoogle}
             />
-          </div>
-          <div className="text-center  p-3 mt-5">
-            <p className="lead">Copyright © 2023 | carlmagumpara</p>
           </div>
         </Col>
       </Row>

@@ -13,6 +13,9 @@ import Wrapper from 'src/pages/components/Wrapper';
 import NotFound from 'src/pages/not-found';
 import Login from 'src/pages/login';
 import Dashboard from 'src/pages/dashboard';
+import Albums from 'src/pages/albums';
+import Artists from 'src/pages/artists';
+import Genres from 'src/pages/genres';
 
 function App() {
   return (
@@ -25,6 +28,9 @@ function App() {
         <Route element={<PrivateRoute />}>
           <Route element={<Wrapper />}>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/albums" element={<Albums />} />
+            <Route path="/artists" element={<Artists />} />
+            <Route path="/genres" element={<Genres />} />
           </Route>
         </Route>
       </Routes>
