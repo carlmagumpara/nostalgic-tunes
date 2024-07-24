@@ -4,15 +4,9 @@ import { FaPlay, FaPause, FaCircle } from "react-icons/fa";
 import { useMusicPlayer } from 'src/context/music-player';
 
 const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item, onSelect, dndProps }, ref) {
-	const { player, current, setCurrent, status, playlist, setPlaylist } = useMusicPlayer();
+	const { player, current, setCurrent, status, playlist, setPlaylist, secondsToMinutes } = useMusicPlayer();
 
 	const isCurrent = playlist[current]?.id === item.id;
-
-	const secondsToMinutes = (seconds) => {
-		const minutes = Math.floor(parseFloat(seconds) / 60);
-		const remainingSeconds = Math.round(parseFloat(seconds) % 60);
-		return `${minutes}:${remainingSeconds}`;
-	};
 
 	const action = () => {
 		if (playlist[current]?.id  === item.id) {
@@ -30,7 +24,7 @@ const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item,
 		<ListGroup.Item 
 			{...dndProps}
 			ref={ref}
-			className={`rounded-0 d-flex justify-content-between align-items-center ${isCurrent ? 'bg-primary bg-gradient' : 'bg-white'}`}
+			className={`rounded d-flex justify-content-between align-items-center ${isCurrent ? 'bg-primary bg-gradient' : 'bg-white'}`}
 		>
 			<div className="d-flex">
 			  <div className="flex-shrink-0">

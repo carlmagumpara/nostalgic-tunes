@@ -10,10 +10,27 @@ import { useMediaQuery } from 'react-responsive';
 
 const Context = createContext();
 
+const durationToPercentage = (currentTime, totalDuration) => {
+  // if (typeof currentTime !== 'number' || typeof totalDuration !== 'number' || totalDuration === 0) {
+  //     throw new Error('Invalid arguments. Please provide valid numbers.');
+  // }
+  const percentage = (currentTime / totalDuration) * 100;
+
+  return percentage.toFixed(2);
+}
+
+const secondsToMinutes = (seconds) => {
+  const minutes = Math.floor(parseFloat(seconds) / 60);
+  const remainingSeconds = Math.round(parseFloat(seconds) % 60);
+  return `${minutes}:${remainingSeconds}`;
+};
+
 export const MusicPlayerProvider = ({ children }) => {
   const player_ref = useRef(null);
-  const [current, setCurrent] = useState(0);
-  const [playlist, setPlaylist] = useState([]);
+  const [current, setCurrent] = useState(parseInt(localStorage.getItem('current') ?? 0));
+  const [playlist, setPlaylist] = useState(JSON.parse(localStorage.getItem('playlist') ?? '[]'));
+  const [current_time, setCurrentTime] = useState(0);
+  const [end_time, setEndTime] = useState(0);
   const [status, setStatus] = useState('Stopped'); // Playing, Paused
   const [shuffle, setShuffle] = useState(false);
   const [show, setShow] = useState(false);
@@ -22,6 +39,18 @@ export const MusicPlayerProvider = ({ children }) => {
   const handleClose = () => setShow(false);
 
   const handleShow = () => setShow(true);
+
+  console.log('current_time', current_time);
+
+  useEffect(() => {
+    localStorage.setItem('playlist', JSON.stringify(playlist));
+    localStorage.setItem('current', current);
+    // localStorage.setItem('current_time', current_time);
+  }, [current, playlist, current_time])
+
+  // useEffect(() => {
+  //   setCurrentTime(0);
+  // }, [current])
 
   useEffect(() => {
     document.title = playlist[current] ? `${playlist[current]?.title} - ${playlist[current]?.artist}` : 'Nostalgic Tunes';
@@ -80,6 +109,11 @@ export const MusicPlayerProvider = ({ children }) => {
     }
   };
 
+  const onListen = e => {
+    setCurrentTime(parseFloat(e.target.currentTime));
+    setEndTime(parseFloat(e.target.duration));
+  };
+
   const shuffleRange = (array, startIndex, endIndex) => {
     if (startIndex < 0 || endIndex >= array.length || startIndex >= endIndex) {
       throw new Error('Invalid range specified');
@@ -97,37 +131,57 @@ export const MusicPlayerProvider = ({ children }) => {
     }
     
     return array;
-  }
+  };
 
   return (
     <Context.Provider
-      value={{ player: player_ref.current ?? null, current, setCurrent, status, playlist, setPlaylist }}
+      value={{ 
+        player: player_ref.current ?? null, 
+        current, 
+        setCurrent, 
+        status, 
+        playlist, 
+        setPlaylist, 
+        secondsToMinutes,
+        onClickNext,
+        onClickPrevious,
+        shuffleRange
+       }}
     >
       <div style={{ paddingBottom: 200 }}>
         {children}
       </div>
       <Navbar fixed="bottom" className="bg-white p-0">
         <div style={{ width: '100%' }}>
-          <div className="d-flex justify-content-between align-items-center p-3">
-            <div className="d-flex">
-              <div className="flex-shrink-0">
-                <img style={{ width: 40 }} src={playlist[current]?.picture ?? logo} alt="..." />
-              </div>
-              <div className="flex-grow-1 ms-3">
-                <h6 className="mb-0 small">{playlist[current]?.title ?? 'Title'}</h6>
-                <p className="mb-0 small">{playlist[current]?.artist ?? 'Artist'} | {playlist[current]?.album ?? 'Album'}</p>
-              </div>
-            </div>
-            {status}
-          </div>
+{/*          <div style={{ width: '100%' }}>
+            <div style={{ transition: 'all 0.5s ease', backgroundColor: 'red', width: `${durationToPercentage(current_time, end_time)}%`, height: 4 }} />
+          </div>*/}
           <AudioPlayer
             ref={player_ref}
-            layout={isTabletOrMobile ? 'stacked' : 'horizontal'}
+            // onLoadedData={e => e.target.currentTime = current_time}
+            header={
+              <>
+                <div className="d-flex justify-content-between align-items-center">
+                  <div className="d-flex">
+                    <div className="flex-shrink-0">
+                      <img style={{ width: 40 }} src={playlist[current]?.picture ?? logo} alt="..." />
+                    </div>
+                    <div className="flex-grow-1 ms-3">
+                      <h6 className="mb-0 small">{playlist[current]?.title ?? 'Title'}</h6>
+                      <p className="mb-0 small">{playlist[current]?.artist ?? 'Artist'} | {playlist[current]?.album ?? 'Album'}</p>
+                    </div>
+                  </div>
+                  {status}
+                </div>
+              </>
+            }
+            layout="stacked"
             autoPlay
             src={playlist[current]?.fileUrl ?? ''}
             onPlay={onPlay}
             onPause={onPause}
             onEnded={onEnded}
+            onListen={onListen}
             onClickNext={onClickNext}
             onClickPrevious={onClickPrevious}
             showJumpControls={false}
@@ -135,7 +189,6 @@ export const MusicPlayerProvider = ({ children }) => {
             showFilledVolume
             customAdditionalControls={
               [
-                RHAP_UI.LOOP,
                 (
                   <Button
                     variant="link"
@@ -154,6 +207,7 @@ export const MusicPlayerProvider = ({ children }) => {
                     <MdQueueMusic size={26} />
                   </Button>
                 ),
+                RHAP_UI.LOOP,
               ]
             }
           />
