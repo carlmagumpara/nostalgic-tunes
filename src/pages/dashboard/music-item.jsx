@@ -28,7 +28,7 @@ const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item,
 		>
 			<div className="d-flex">
 			  <div className="flex-shrink-0">
-			    <img style={{ width: 40 }} src={item.picture} alt="..." />
+			    <img style={{ width: 40 }} src={item.picture} alt={item.title} className="rounded border" />
 			  </div>
 			  <div className="flex-grow-1 ms-3">
 			    <h6 className={`mb-0 small ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.title}</h6>
