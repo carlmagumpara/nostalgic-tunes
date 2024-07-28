@@ -58,27 +58,18 @@ const rrfProps = {
 
 const root = createRoot(document.getElementById("root"));
 
-const error = console.error;
-
-console.error = (...args) => {
-  if (/defaultProps/.test(args[0])) return;
-  error(...args);
-};
-
 root.render(
-  // <StrictMode>
-    <Provider store={store}>
-      <ReactReduxFirebaseProvider {...rrfProps}>
-        <PersistGate loading={null} persistor={persistor}>
-          <BrowserRouter>
-            <AuthIsLoaded>
-              <AntMessageProvider>
-                <App />
-              </AntMessageProvider>
-            </AuthIsLoaded>
-          </BrowserRouter>
-        </PersistGate>
-      </ReactReduxFirebaseProvider>
-    </Provider>  
-  // </StrictMode>
+  <Provider store={store}>
+    <ReactReduxFirebaseProvider {...rrfProps}>
+      <PersistGate loading={null} persistor={persistor}>
+        <BrowserRouter>
+          <AuthIsLoaded>
+            <AntMessageProvider>
+              <App />
+            </AntMessageProvider>
+          </AuthIsLoaded>
+        </BrowserRouter>
+      </PersistGate>
+    </ReactReduxFirebaseProvider>
+  </Provider>
 );

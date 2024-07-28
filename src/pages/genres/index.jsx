@@ -5,6 +5,7 @@ import { Card, ListGroup } from 'react-bootstrap';
 import MusicItem from 'src/pages/songs/music-item';
 import { useMusicPlayer } from 'src/context/music-player';
 import { FaPlay } from "react-icons/fa";
+import { Link } from 'react-router-dom';
 
 function Index() {
   const auth = useSelector(state => state.firebase.auth);
@@ -52,7 +53,7 @@ function Index() {
             >
               <div className="d-flex">
                 <div className="flex-grow-1">
-                  <h6 className={`mb-0 small `}>{item}</h6>
+                  <h6 className={`mb-0 small `}><Link to={`/search/genre/${item}`}>{item}</Link></h6>
                   <p className={`mb-0 small text-secondary`}>Songs: {items[item].length}</p>
                 </div>
               </div>

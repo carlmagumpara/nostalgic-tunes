@@ -28,6 +28,7 @@ function App() {
         <Route element={<PrivateRoute />}>
           <Route element={<Wrapper />}>
             <Route path="/" element={<Songs />} />
+            <Route path="/search/:key/:value" element={<Songs />} />
             <Route path="/albums" element={<Albums />} />
             <Route path="/artists" element={<Artists />} />
             <Route path="/genres" element={<Genres />} />

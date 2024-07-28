@@ -37,7 +37,7 @@ export function SortableItem(props) {
         }}
         index={props.index}
         item={props} 
-        onSelect={() => alert('ey')} 
+        onSelect={() => {}} 
       />
       {isCurrent ? <h5 className="mb-3 mt-3">Next</h5> : null}
     </>

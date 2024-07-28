@@ -4,7 +4,7 @@ export const moneyFormat = (number = 0, locale = 'en-PH', currency = 'PHP') => {
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(number);
 };
 
-export const getPercentage = (number, percent) => percent / 100) * number;
+export const getPercentage = (number, percent) => percent / 100 * number;
 
 export const timeAgo = time => {
   moment.updateLocale('en', {
