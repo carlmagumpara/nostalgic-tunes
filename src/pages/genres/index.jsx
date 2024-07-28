@@ -29,7 +29,9 @@ function Index() {
   const musics = useSelector(({ firestore }) => firestore.ordered[`musics-${auth.uid}`]);
   const items = (musics ?? []).reduce((accumulator, currentValue) => ({ 
     ...accumulator, 
-    [currentValue.genre]: accumulator[currentValue.genre] ? [...accumulator[currentValue.genre], currentValue] : [currentValue]
+    [currentValue.genre]: accumulator[currentValue.genre] ? [
+      ...accumulator[currentValue.genre
+    ], currentValue] : [currentValue]
   }), {});
 
   const onSelect = (item, index) => {
@@ -38,7 +40,7 @@ function Index() {
   };
 
   return (
-    <Card className="border-0">
+    <Card className="">
       <Card.Body>
         <h5 className="mb-3">Genres ({Object.keys(items).length})</h5>
         <ListGroup 
@@ -46,12 +48,12 @@ function Index() {
         >
           {Object.keys(items).map((item, index) => (
             <ListGroup.Item 
-              className={`rounded-0 d-flex justify-content-between align-items-center bg-white`}
+              className={`rounded-0 d-flex justify-content-between align-items-center`}
             >
               <div className="d-flex">
                 <div className="flex-grow-1">
                   <h6 className={`mb-0 small `}>{item}</h6>
-                  <p className={`mb-0 small text-secondary `}>Songs: {items[item].length}</p>
+                  <p className={`mb-0 small text-secondary`}>Songs: {items[item].length}</p>
                 </div>
               </div>
               <div

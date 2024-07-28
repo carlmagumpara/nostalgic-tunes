@@ -38,7 +38,7 @@ function Index() {
   };
 
   return (
-    <Card className="border-0">
+    <Card className="">
       <Card.Body>
         <h5 className="mb-3">Artists ({Object.keys(items).length})</h5>
         <ListGroup 
@@ -46,7 +46,7 @@ function Index() {
         >
           {Object.keys(items).map((item, index) => (
             <ListGroup.Item 
-              className={`rounded-0 d-flex justify-content-between align-items-center bg-white`}
+              className={`rounded-0 d-flex justify-content-between align-items-center`}
             >
               <div className="d-flex">
                 <div className="flex-shrink-0">

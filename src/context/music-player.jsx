@@ -11,9 +11,6 @@ import { useMediaQuery } from 'react-responsive';
 const Context = createContext();
 
 const durationToPercentage = (currentTime, totalDuration) => {
-  // if (typeof currentTime !== 'number' || typeof totalDuration !== 'number' || totalDuration === 0) {
-  //     throw new Error('Invalid arguments. Please provide valid numbers.');
-  // }
   const percentage = (currentTime / totalDuration) * 100;
 
   return percentage.toFixed(2);
@@ -151,11 +148,8 @@ export const MusicPlayerProvider = ({ children }) => {
       <div style={{ paddingBottom: 200 }}>
         {children}
       </div>
-      <Navbar fixed="bottom" className="bg-white p-0">
+      <Navbar fixed="bottom" className="bg-body opacity-75 p-0">
         <div style={{ width: '100%' }}>
-{/*          <div style={{ width: '100%' }}>
-            <div style={{ transition: 'all 0.5s ease', backgroundColor: 'red', width: `${durationToPercentage(current_time, end_time)}%`, height: 4 }} />
-          </div>*/}
           <AudioPlayer
             ref={player_ref}
             // onLoadedData={e => e.target.currentTime = current_time}

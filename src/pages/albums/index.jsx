@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link  } from 'react-router-dom';
 import { useFirebase, useFirestoreConnect } from 'react-redux-firebase';
 import { useSelector } from 'react-redux';
 import { Card, ListGroup } from 'react-bootstrap';
@@ -30,7 +29,9 @@ function Index() {
   const musics = useSelector(({ firestore }) => firestore.ordered[`musics-${auth.uid}`]);
   const items = (musics ?? []).reduce((accumulator, currentValue) => ({ 
     ...accumulator, 
-    [currentValue.album]: accumulator[currentValue.album] ? [...accumulator[currentValue.album], currentValue] : [currentValue]
+    [currentValue.album]: accumulator[currentValue.album] ? [
+      ...accumulator[currentValue.album
+    ], currentValue] : [currentValue]
   }), {});
 
   const onSelect = (item, index) => {
@@ -39,7 +40,7 @@ function Index() {
   };
 
   return (
-    <Card className="border-0">
+    <Card className="">
       <Card.Body>
         <h5 className="mb-3">Albums ({Object.keys(items).length})</h5>
         <ListGroup 
@@ -47,14 +48,14 @@ function Index() {
         >
           {Object.keys(items).map((item, index) => (
             <ListGroup.Item 
-              className={`rounded-0 d-flex justify-content-between align-items-center bg-white`}
+              className={`rounded-0 d-flex justify-content-between align-items-center`}
             >
               <div className="d-flex">
                 <div className="flex-shrink-0">
                   <img style={{ width: 40 }} src={items[item]?.[0]?.picture} alt="..." />
                 </div>
                 <div className="flex-grow-1 ms-3">
-                  <h6 className={`mb-0 small`}><Link to={`/albums?artist=${items[item]?.[0]?.artist}`}>{item}</Link></h6>
+                  <h6 className={`mb-0 small`}>{item}</h6>
                   <p className={`mb-0 small text-secondary `}>{items[item]?.[0]?.artist}</p>
                 </div>
               </div>

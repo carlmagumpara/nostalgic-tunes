@@ -125,7 +125,7 @@ function MusicUploader({ handleClose }) {
 		    }}
 			>
 			  {({getRootProps, getInputProps}) => (
-			    <section className="border p-5 text-center bg-white justify-content-center align-items-center d-flex mb-3" style={{ height: 300 }}>
+			    <section className="border p-5 text-center justify-content-center align-items-center d-flex mb-3" style={{ height: 300 }}>
 			      <div {...getRootProps()}>
 			        <input {...getInputProps()} />
 			        <p className="mb-0">Drag 'n' drop some files here, or click to select files</p>

@@ -24,15 +24,15 @@ const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item,
 		<ListGroup.Item 
 			{...dndProps}
 			ref={ref}
-			className={`rounded d-flex justify-content-between align-items-center ${isCurrent ? 'bg-primary bg-gradient' : 'bg-white'}`}
+			className={`d-flex justify-content-between align-items-center ${isCurrent ? '' : ''}`}
 		>
 			<div className="d-flex">
 			  <div className="flex-shrink-0">
 			    <img style={{ width: 40 }} src={item.picture} alt={item.title} className="rounded border" />
 			  </div>
 			  <div className="flex-grow-1 ms-3">
-			    <h6 className={`mb-0 small ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.title}</h6>
-			    <p className={`mb-0 small text-secondary ${playlist[current]?.id === item.id ? 'text-white' : ''}`}>{item.artist} | {item.album} | {secondsToMinutes(item.duration)}</p>
+			    <h6 className={`mb-0 small ${playlist[current]?.id === item.id ? '' : ''}`}>{item.title}</h6>
+			    <p className={`mb-0 small text-secondary ${playlist[current]?.id === item.id ? '' : ''}`}>{item.artist} | {item.album}</p>
 			  </div>
 			</div>
 			<div
@@ -41,7 +41,7 @@ const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item,
 			>
 				{(status === 'Playing' && isCurrent) ? (
 					<FaPause 
-						color="#ffffff"
+						// color="#ffffff"
 						size={23} 
 					/>
 				) : (

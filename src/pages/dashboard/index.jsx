@@ -33,12 +33,12 @@ function MusicList() {
   };
 
   return (
-    <Card className="border-0">
+    <Card className="">
       <Card.Body>
         <h5 className="mb-3">Songs ({(musics ?? []).length})</h5>
         <ListGroup 
           className="mb-5"
-          variant="flush"
+          // variant="flush"
         >
           {(musics ?? []).map((item, index) => (
             <MusicItem 

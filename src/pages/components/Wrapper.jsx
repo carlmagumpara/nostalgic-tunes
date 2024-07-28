@@ -27,36 +27,43 @@ function Wrapper() {
 
   return (
     <MusicPlayerProvider>
-      <Navbar fixed="top" className="bg-white border-0">
+      <Navbar fixed="top" className="bg-dark opacity-75 border-0">
         <Container fluid>
-          <Navbar.Brand href="#home"><img src={logo} width={40} /></Navbar.Brand>
+          <Navbar.Brand className="text-white text-light" href="/" as={Link} to="/">
+            <img src={logo} width={40} /> Nostalgic Tunes
+          </Navbar.Brand>
           <Navbar.Toggle aria-controls="basic-navbar-nav" />
           <Navbar.Collapse className="justify-content-end">
             {!isLoaded(auth) ? (
               <Loader />
             ) : (
               <>
-                <Button className="me-3" size="sm" onClick={handleShow}>
-                  <FaUpload /> Upload
-                </Button>
-                <NavDropdown 
-                  title={<span><img src={auth.photoURL} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" /> {auth.displayName?.split(' ')?.[0] ?? auth.uid}</span>} 
-                  id="basic-nav-dropdown"
-                  align="end"
+                <Nav
+                  className="ms-auto my-2 my-lg-0"
+                  style={{ maxHeight: '100px' }}
+                  navbarScroll
                 >
-                  <NavDropdown.Item
-                    onClick={async () => {
-                      if (await confirm({ title: 'Logout', confirmation: 'Are you sure you want to logout?' })) {
-                        await dispatch({ type: 'USER_LOGOUT' });
-                        await firebase.logout();
-                        antMessage.success('Logout Successfully!');
-                        navigate('/login');
-                      }
-                    }}
+                  <Nav.Link className="text-white text-light" onClick={handleShow}>
+                    <FaUpload /> Upload
+                  </Nav.Link>
+                  <NavDropdown 
+                    title={<span className="text-white text-light"><img src={profile.avatarUrl} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" /> {profile.displayName ?? auth.uid}</span>} 
+                    align="end"
                   >
-                    <FaSignOutAlt /> Logout
-                  </NavDropdown.Item>
-                </NavDropdown>
+                    <NavDropdown.Item
+                      onClick={async () => {
+                        if (await confirm({ title: 'Logout', confirmation: 'Are you sure you want to logout?' })) {
+                          await dispatch({ type: 'USER_LOGOUT' });
+                          await firebase.logout();
+                          antMessage.success('Logout Successfully!');
+                          navigate('/login');
+                        }
+                      }}
+                    >
+                      <FaSignOutAlt /> Logout
+                    </NavDropdown.Item>
+                  </NavDropdown>
+                </Nav>
               </>
             )}
           </Navbar.Collapse>
@@ -66,7 +73,7 @@ function Wrapper() {
         <Container>
           <Row>
             <Col md={{ span: 3 }}>
-              <Card className="border-0 mb-3">
+              <Card className="mb-3">
                 <Card.Body>
                   <Nav className="flex-column">
                     <Nav.Link href="/" as={Link} to="/"><FaMusic /> Songs</Nav.Link>

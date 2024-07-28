@@ -1,6 +1,13 @@
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background-color: #eeeeee;
+.rhap_container {
+  background-color: rgba(var(--bs-body-bg-rgb), var(--bs-bg-opacity)) !important;
 }
+
+// .rhap_progress-section .rhap_progress-container {
+//   width: 100%;
+// }
+
+// .rhap_progress-section .rhap_time {
+//   color: red;
+//   font-size: red;
+//   font-weight: 700;
+// }

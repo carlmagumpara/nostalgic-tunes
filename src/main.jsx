@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'react-datetime/css/react-datetime.css';
+
+import 'src/bootstrap-themes/bootstrap.min (2).css';
+// import 'src/bootstrap-themes/bootstrap.min (18).css';
 import 'src/index.scss';
 
 import App from "src/App";
