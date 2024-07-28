@@ -3,11 +3,32 @@ import { ListGroup, Button } from 'react-bootstrap';
 import { FaPlay, FaPause, FaCircle } from "react-icons/fa";
 import { useMusicPlayer } from 'src/context/music-player';
 import { Link } from 'react-router-dom';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
-const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item, onSelect, dndProps }, ref) {
+function MusicItem({ isBigArt = false, index = null, item, onSelect, fromPlaylist = false }) {
 	const { player, current, setCurrent, status, playlist, setPlaylist, secondsToMinutes } = useMusicPlayer();
+  const isCurrent = playlist[current]?.id === item.id;
 
-	const isCurrent = playlist[current]?.id === item.id;
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+  } = useSortable({ 
+    id: item.id, 
+    disabled: isCurrent,
+    data: {
+      item,
+    },
+  });
+
+  const style = {
+    width: '100%',
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
 
 	const action = () => {
 		if (playlist[current]?.id  === item.id) {
@@ -17,45 +38,53 @@ const MusicItem = forwardRef(function MusicItem({ isBigArt = false, index, item,
 				player?.audio.current.play();
 			}
 		} else {
-			onSelect(item, index);
+			if (index) {
+        onSelect(item, index);
+      }
 		}
 	};
 
 	return (
-		<ListGroup.Item 
-			{...dndProps}
-			ref={ref}
-			className={`d-flex justify-content-between align-items-center ${isCurrent ? '' : ''}`}
-		>
-			<div className="d-flex">
-			  <div className="flex-shrink-0">
-			    <img style={{ width: 40 }} src={item.picture} alt={item.title} className="rounded border" />
-			  </div>
-			  <div className="flex-grow-1 ms-3">
-			    <h6 className={`mb-0 small ${playlist[current]?.id === item.id ? '' : ''}`}>{item.title}</h6>
-			    <p className={`mb-0 small text-secondary ${playlist[current]?.id === item.id ? '' : ''}`}>
-			    	<Link to={`/search/artist/${item.artist}`}>{item.artist}</Link>
-			    	{' '}|{' '} 
-			    	<Link to={`/search/album/${item.album}`}>{item.album}</Link>
-			   	</p>
-			  </div>
-			</div>
-			<div
-				as="button"
-				onClick={action} 
+    <>
+      {(isCurrent && fromPlaylist) ? <h5 className="mb-3">Current</h5> : null}
+			<ListGroup.Item 
+				style={style}
+				ref={setNodeRef}
+				{...attributes}
+				{...listeners}
+				className={`d-flex justify-content-between align-items-center ${isCurrent ? '' : ''}`}
 			>
-				{(status === 'Playing' && isCurrent) ? (
-					<FaPause
-						size={23} 
-					/>
-				) : (
-					<FaPlay 
-						size={23} 
-					/>
-				)}
-			</div>
-		</ListGroup.Item>
+				<div className="d-flex">
+				  <div className="flex-shrink-0">
+				    <img style={{ width: 40 }} src={item.picture} alt={item.title} className="rounded border" />
+				  </div>
+				  <div className="flex-grow-1 ms-3">
+				    <h6 className={`mb-0 small ${playlist[current]?.id === item.id ? '' : ''}`}>{item.title}</h6>
+				    <p className={`mb-0 small text-secondary ${playlist[current]?.id === item.id ? '' : ''}`}>
+				    	<Link to={`/search/artist/${encodeURIComponent(item.artist)}`}>{item.artist}</Link>
+				    	{' '}|{' '} 
+				    	<Link to={`/search/album/${encodeURIComponent(item.album)}`}>{item.album}</Link>
+				   	</p>
+				  </div>
+				</div>
+				<div
+					as="button"
+					onClick={action} 
+				>
+					{(status === 'Playing' && isCurrent) ? (
+						<FaPause
+							size={23} 
+						/>
+					) : (
+						<FaPlay 
+							size={23} 
+						/>
+					)}
+				</div>
+			</ListGroup.Item>
+      {(isCurrent && fromPlaylist) ? <h5 className="mb-3 mt-3">Next</h5> : null}
+    </>
 	)
-});
+}
 
 export default MusicItem;

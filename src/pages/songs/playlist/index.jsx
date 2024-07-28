@@ -1,6 +1,8 @@
-import React, {useState} from 'react';
+import React, { useState } from 'react';
+import { ListGroup } from 'react-bootstrap';
 import {
   DndContext, 
+  DragOverlay,
   closestCenter,
   KeyboardSensor,
   PointerSensor,
@@ -13,12 +15,13 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { SortableItem } from './SortableItem';
 import { useMusicPlayer } from 'src/context/music-player';
+import MusicItem from '../music-item';
 
 function App({ data = [], disabled, onIndeChanged = () => {} }) {
   const { current } = useMusicPlayer();
   const [items, setItems] = useState(data);
+  const [active_item, setActiveItem] = useState(null);
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
@@ -26,9 +29,10 @@ function App({ data = [], disabled, onIndeChanged = () => {} }) {
     })
   );
   
-  function handleDragEnd(event) {
-    const {active, over} = event;
-    
+  const handleDragEnd = event => {
+    const { active, over } = event;
+     
+    setActiveItem(null);
     if (active.id !== over.id) {
       setItems((items) => {
         const oldIndex = items.findIndex(item => item.id === active.id);
@@ -41,17 +45,39 @@ function App({ data = [], disabled, onIndeChanged = () => {} }) {
     }
   }
 
+  const handleDragStart = event => setActiveItem(event.active.data.current.item);
+
   return (
     <DndContext 
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragEnd={handleDragEnd}
+      onDragStart={handleDragStart}
     >
       <SortableContext 
         items={items}
         strategy={verticalListSortingStrategy}
       >
-        {items.map((item, index) => index >= current ? <SortableItem key={item.id} index={index} {...item} /> : null)}
+        <ListGroup 
+          className="mb-5"
+        >
+          {items.map((item, index) => index >= current ? (
+            <MusicItem
+              key={item.id} 
+              index={index} 
+              item={item}
+              fromPlaylist={true}
+            />
+          ) : null)}
+          <DragOverlay>
+            {active_item ? (
+              <MusicItem
+                item={active_item} 
+                fromPlaylist={true}
+              /> 
+            ): null}
+          </DragOverlay>
+        </ListGroup>
       </SortableContext>
     </DndContext>
   );

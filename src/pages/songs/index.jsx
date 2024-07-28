@@ -46,7 +46,7 @@ function MusicList() {
   return (
     <Card className="">
       <Card.Body>
-        <h5 className="mb-3">{(key && value) ? value : 'Songs'} ({(musics ?? []).length})</h5>
+        <h5 className="mb-3">{(key && value) ? `${titleCase(key)}: ${value}`: 'All Songs'} ({(musics ?? []).length})</h5>
         <ListGroup 
           className="mb-5"
         >

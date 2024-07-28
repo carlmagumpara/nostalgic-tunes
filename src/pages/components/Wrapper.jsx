@@ -11,8 +11,10 @@ import Loader from 'src/shared/loader';
 import { useAntMessage } from 'src/context/ant-message';
 import { MusicPlayerProvider } from 'src/context/music-player';
 import MusicUploader from 'src/pages/songs/music-uploader';
+import { useMediaQuery } from 'react-responsive';
 
 function Wrapper() {
+  const isTabletOrMobile = useMediaQuery({ query: '(max-width: 1224px)' });
   const firebase = useFirebase();
   const { auth, profile } = useSelector(state => state.firebase);
   const dispatch = useDispatch();
@@ -47,7 +49,7 @@ function Wrapper() {
                     <FaUpload /> Upload
                   </Nav.Link>
                   <NavDropdown 
-                    title={<span className="text-white text-light"><img src={profile.avatarUrl} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" /> {profile.displayName ?? auth.uid}</span>} 
+                    title={<img src={profile.avatarUrl} width="30" height="30" style={{ objectFit: 'cover' }} className="rounded-circle" />} 
                     align="end"
                   >
                     <NavDropdown.Item
@@ -75,8 +77,8 @@ function Wrapper() {
             <Col md={{ span: 3 }}>
               <Card className="mb-3">
                 <Card.Body>
-                  <Nav className="flex-column">
-                    <Nav.Link href="/" as={Link} to="/"><FaMusic /> Songs</Nav.Link>
+                  <Nav className={isTabletOrMobile ? '' : 'flex-column'}>
+                    <Nav.Link href="/" as={Link} to="/"><FaMusic /> All Songs</Nav.Link>
                     <Nav.Link href="/albums" as={Link} to="/albums"><FaRecordVinyl /> Albums</Nav.Link>
                     <Nav.Link href="/artists" as={Link} to="/artists"><FaUsers /> Artists</Nav.Link>
                     <Nav.Link href="/genres" as={Link} to="/genres"><FaGuitar /> Genres</Nav.Link>

@@ -55,9 +55,11 @@ function Index() {
                   <img style={{ width: 40 }} src={items[item]?.[0]?.picture} alt="..." />
                 </div>
                 <div className="flex-grow-1 ms-3">
-                  <h6 className={`mb-0 small`}>{item}</h6>
+                  <h6 className={`mb-0 small`}>
+                    <Link to={`/search/album/${encodeURIComponent(item)}`}>{item}</Link>
+                  </h6>
                   <p className={`mb-0 small text-secondary`}>
-                    <Link to={`/search/artist/${items[item]?.[0]?.artist}`}>{items[item]?.[0]?.artist}</Link>
+                    <Link to={`/search/artist/${encodeURIComponent(items[item]?.[0]?.artist)}`}>{items[item]?.[0]?.artist}</Link>
                   </p>
                 </div>
               </div>

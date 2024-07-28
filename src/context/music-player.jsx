@@ -5,7 +5,7 @@ import { MdOutlineShuffle, MdQueueMusic } from 'react-icons/md';
 import logo from 'src/assets/logo.png';
 import 'react-h5-audio-player/lib/styles.css';
 import MusicItem from 'src/pages/songs/music-item';
-import DraggableList from 'src/pages/songs/dragabble';
+import Palylist from 'src/pages/songs/playlist';
 import { useMediaQuery } from 'react-responsive';
 
 const Context = createContext();
@@ -140,7 +140,7 @@ export const MusicPlayerProvider = ({ children }) => {
         secondsToMinutes,
         onClickNext,
         onClickPrevious,
-        shuffleRange
+        shuffleRange,
        }}
     >
       <div style={{ paddingBottom: 200 }}>
@@ -211,7 +211,7 @@ export const MusicPlayerProvider = ({ children }) => {
         </Offcanvas.Header>
         <Offcanvas.Body>
           <ListGroup className="mb-3">
-            <DraggableList
+            <Palylist
               key={JSON.stringify(playlist ?? [])}
               data={(playlist ?? [])}
               onIndeChanged={items => setPlaylist(items)}

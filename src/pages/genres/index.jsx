@@ -53,8 +53,8 @@ function Index() {
             >
               <div className="d-flex">
                 <div className="flex-grow-1">
-                  <h6 className={`mb-0 small `}><Link to={`/search/genre/${item}`}>{item}</Link></h6>
-                  <p className={`mb-0 small text-secondary`}>Songs: {items[item].length}</p>
+                  <h6 className={`mb-0 small `}><Link to={`/search/genre/${encodeURIComponent(item)}`}>{item}</Link></h6>
+                  <p className={`mb-0 small text-secondary`}>All Songs: {items[item].length}</p>
                 </div>
               </div>
               <div
