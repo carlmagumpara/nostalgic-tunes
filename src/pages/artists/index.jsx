@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useFirebase, useFirestoreConnect } from 'react-redux-firebase';
 import { useSelector } from 'react-redux';
 import { Card, ListGroup } from 'react-bootstrap';
-import MusicItem from 'src/pages/dashboard/music-item';
+import MusicItem from 'src/pages/songs/music-item';
 import { useMusicPlayer } from 'src/context/music-player';
 import { FaPlay } from "react-icons/fa";
 

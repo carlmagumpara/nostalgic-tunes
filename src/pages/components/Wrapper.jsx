@@ -10,7 +10,7 @@ import { confirm } from 'src/shared/confirm';
 import Loader from 'src/shared/loader';
 import { useAntMessage } from 'src/context/ant-message';
 import { MusicPlayerProvider } from 'src/context/music-player';
-import MusicUploader from 'src/pages/dashboard/music-uploader';
+import MusicUploader from 'src/pages/songs/music-uploader';
 
 function Wrapper() {
   const firebase = useFirebase();

@@ -3,7 +3,7 @@ import {useSortable} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
 import { ListGroup, Dropdown, Badge } from 'react-bootstrap';
 import { FaEllipsisV, FaCross } from 'react-icons/fa';
-import MusicItem from 'src/pages/dashboard/music-item';
+import MusicItem from 'src/pages/songs/music-item';
 import { useMusicPlayer } from 'src/context/music-player';
 
 export function SortableItem(props) {

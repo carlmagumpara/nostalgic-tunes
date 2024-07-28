@@ -12,7 +12,7 @@ import Wrapper from 'src/pages/components/Wrapper';
 // Pages
 import NotFound from 'src/pages/not-found';
 import Login from 'src/pages/login';
-import Dashboard from 'src/pages/dashboard';
+import Songs from 'src/pages/songs';
 import Albums from 'src/pages/albums';
 import Artists from 'src/pages/artists';
 import Genres from 'src/pages/genres';
@@ -27,7 +27,7 @@ function App() {
         </Route>
         <Route element={<PrivateRoute />}>
           <Route element={<Wrapper />}>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<Songs />} />
             <Route path="/albums" element={<Albums />} />
             <Route path="/artists" element={<Artists />} />
             <Route path="/genres" element={<Genres />} />

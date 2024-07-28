@@ -4,8 +4,8 @@ import AudioPlayer, { RHAP_UI } from 'react-h5-audio-player';
 import { MdOutlineShuffle, MdQueueMusic } from 'react-icons/md';
 import logo from 'src/assets/logo.png';
 import 'react-h5-audio-player/lib/styles.css';
-import MusicItem from 'src/pages/dashboard/music-item';
-import DraggableList from 'src/pages/dashboard/dragabble';
+import MusicItem from 'src/pages/songs/music-item';
+import DraggableList from 'src/pages/songs/dragabble';
 import { useMediaQuery } from 'react-responsive';
 
 const Context = createContext();
@@ -26,7 +26,7 @@ export const MusicPlayerProvider = ({ children }) => {
   const player_ref = useRef(null);
   const [current, setCurrent] = useState(parseInt(localStorage.getItem('current') ?? 0));
   const [playlist, setPlaylist] = useState(JSON.parse(localStorage.getItem('playlist') ?? '[]'));
-  const [current_time, setCurrentTime] = useState(0);
+  const [current_time, setCurrentTime] = useState(parseFloat(localStorage.getItem('current_time') ?? 0));
   const [end_time, setEndTime] = useState(0);
   const [status, setStatus] = useState('Stopped'); // Playing, Paused
   const [shuffle, setShuffle] = useState(false);
@@ -37,17 +37,15 @@ export const MusicPlayerProvider = ({ children }) => {
 
   const handleShow = () => setShow(true);
 
-  console.log('current_time', current_time);
-
   useEffect(() => {
     localStorage.setItem('playlist', JSON.stringify(playlist));
     localStorage.setItem('current', current);
-    // localStorage.setItem('current_time', current_time);
-  }, [current, playlist, current_time])
+    localStorage.setItem('current_time', current_time);
+  }, [current, playlist, current_time]);
 
-  // useEffect(() => {
-  //   setCurrentTime(0);
-  // }, [current])
+  useEffect(() => {
+    setCurrentTime(0);
+  }, [current]);
 
   useEffect(() => {
     document.title = playlist[current] ? `${playlist[current]?.title} - ${playlist[current]?.artist}` : 'Nostalgic Tunes';
@@ -152,7 +150,7 @@ export const MusicPlayerProvider = ({ children }) => {
         <div style={{ width: '100%' }}>
           <AudioPlayer
             ref={player_ref}
-            // onLoadedData={e => e.target.currentTime = current_time}
+            onLoadedData={e => e.target.currentTime = current_time}
             header={
               <>
                 <div className="d-flex justify-content-between align-items-center">
@@ -170,7 +168,7 @@ export const MusicPlayerProvider = ({ children }) => {
               </>
             }
             layout="stacked"
-            autoPlay
+            autoPlay={false}
             src={playlist[current]?.fileUrl ?? ''}
             onPlay={onPlay}
             onPause={onPause}

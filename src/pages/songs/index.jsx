@@ -38,7 +38,6 @@ function MusicList() {
         <h5 className="mb-3">Songs ({(musics ?? []).length})</h5>
         <ListGroup 
           className="mb-5"
-          // variant="flush"
         >
           {(musics ?? []).map((item, index) => (
             <MusicItem 
