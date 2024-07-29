@@ -55,6 +55,9 @@ function Wrapper() {
                     <NavDropdown.Item
                       onClick={async () => {
                         if (await confirm({ title: 'Logout', confirmation: 'Are you sure you want to logout?' })) {
+                          await localStorage.removeItem('playlist');
+                          await localStorage.removeItem('current');
+                          await localStorage.removeItem('current_time');
                           await dispatch({ type: 'USER_LOGOUT' });
                           await firebase.logout();
                           antMessage.success('Logout Successfully!');

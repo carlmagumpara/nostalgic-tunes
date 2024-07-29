@@ -1,4 +1,4 @@
-import { useEffect, forwardRef } from 'react';
+import { useEffect, useState, forwardRef } from 'react';
 import { ListGroup, Button } from 'react-bootstrap';
 import { FaPlay, FaPause, FaCircle } from "react-icons/fa";
 import { useMusicPlayer } from 'src/context/music-player';
@@ -8,6 +8,7 @@ import { CSS } from '@dnd-kit/utilities';
 
 function MusicItem({ isBigArt = false, index = null, item, onSelect, fromPlaylist = false }) {
 	const { player, current, setCurrent, status, playlist, setPlaylist, secondsToMinutes } = useMusicPlayer();
+  const [disabled, setDisabled] = useState(false);
   const isCurrent = playlist[current]?.id === item.id;
 
   const {
@@ -18,7 +19,7 @@ function MusicItem({ isBigArt = false, index = null, item, onSelect, fromPlaylis
     transition,
   } = useSortable({ 
     id: item.id, 
-    disabled: isCurrent,
+    disabled: isCurrent || disabled,
     data: {
       item,
     },
@@ -38,7 +39,7 @@ function MusicItem({ isBigArt = false, index = null, item, onSelect, fromPlaylis
 				player?.audio.current.play();
 			}
 		} else {
-			if (index) {
+			if (index !== null) {
         onSelect(item, index);
       }
 		}
@@ -60,7 +61,11 @@ function MusicItem({ isBigArt = false, index = null, item, onSelect, fromPlaylis
 				  </div>
 				  <div className="flex-grow-1 ms-3">
 				    <h6 className={`mb-0 small ${playlist[current]?.id === item.id ? '' : ''}`}>{item.title}</h6>
-				    <p className={`mb-0 small text-secondary ${playlist[current]?.id === item.id ? '' : ''}`}>
+				    <p 
+              onMouseEnter={() => setDisabled(true)}
+              onMouseLeave={() => setDisabled(false)}
+              className={`mb-0 small text-secondary ${playlist[current]?.id === item.id ? '' : ''}`}
+            >
 				    	<Link to={`/search/artist/${encodeURIComponent(item.artist)}`}>{item.artist}</Link>
 				    	{' '}|{' '} 
 				    	<Link to={`/search/album/${encodeURIComponent(item.album)}`}>{item.album}</Link>
@@ -70,6 +75,8 @@ function MusicItem({ isBigArt = false, index = null, item, onSelect, fromPlaylis
 				<div
 					as="button"
 					onClick={action} 
+          onMouseEnter={() => setDisabled(true)}
+          onMouseLeave={() => setDisabled(false)}
 				>
 					{(status === 'Playing' && isCurrent) ? (
 						<FaPause

@@ -10,18 +10,6 @@ import { useMediaQuery } from 'react-responsive';
 
 const Context = createContext();
 
-const durationToPercentage = (currentTime, totalDuration) => {
-  const percentage = (currentTime / totalDuration) * 100;
-
-  return percentage.toFixed(2);
-}
-
-const secondsToMinutes = (seconds) => {
-  const minutes = Math.floor(parseFloat(seconds) / 60);
-  const remainingSeconds = Math.round(parseFloat(seconds) % 60);
-  return `${minutes}:${remainingSeconds}`;
-};
-
 export const MusicPlayerProvider = ({ children }) => {
   const player_ref = useRef(null);
   const [current, setCurrent] = useState(parseInt(localStorage.getItem('current') ?? 0));
@@ -36,6 +24,18 @@ export const MusicPlayerProvider = ({ children }) => {
   const handleClose = () => setShow(false);
 
   const handleShow = () => setShow(true);
+
+  const durationToPercentage = (currentTime, totalDuration) => {
+    const percentage = (currentTime / totalDuration) * 100;
+
+    return percentage.toFixed(2);
+  }
+
+  const secondsToMinutes = (seconds) => {
+    const minutes = Math.floor(parseFloat(seconds) / 60);
+    const remainingSeconds = Math.round(parseFloat(seconds) % 60);
+    return `${minutes}:${remainingSeconds}`;
+  };
 
   useEffect(() => {
     localStorage.setItem('playlist', JSON.stringify(playlist));
@@ -95,6 +95,8 @@ export const MusicPlayerProvider = ({ children }) => {
   const onClickNext = () => {
     if(playlist.length !== current + 1) {
       setCurrent(current + 1);
+    } else {
+      setCurrent(0);
     }
   };
 
@@ -214,7 +216,7 @@ export const MusicPlayerProvider = ({ children }) => {
             <Palylist
               key={JSON.stringify(playlist ?? [])}
               data={(playlist ?? [])}
-              onIndeChanged={items => setPlaylist(items)}
+              onIndexChanged={items => setPlaylist(items)}
             />
           </ListGroup>
         </Offcanvas.Body>
