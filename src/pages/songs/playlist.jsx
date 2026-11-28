@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ListGroup } from 'react-bootstrap';
 import {
-  DndContext, 
+  DndContext,
   DragOverlay,
   closestCenter,
   KeyboardSensor,
@@ -18,77 +18,62 @@ import {
 import { useMusicPlayer } from 'src/context/music-player';
 import MusicItem from './music-item';
 
-function App({ data = [], disabled, onIndexChanged = null }) {
-  const { current, setCurrent } = useMusicPlayer();
+function Playlist({ data = [], onIndexChanged = null, onRemove = null }) {
+  const { playAt } = useMusicPlayer();
   const [items, setItems] = useState(data);
+  const [activeItem, setActiveItem] = useState(null);
 
-  const [active_item, setActiveItem] = useState(null);
   const sensors = useSensors(
     useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
-  
+
+  useEffect(() => {
+    setItems(data);
+  }, [data]);
+
   const handleDragEnd = event => {
     const { active, over } = event;
-     
     setActiveItem(null);
-    if (active.id !== over.id) {
-      setItems((items) => {
-        const oldIndex = items.findIndex(item => item.id === active.id);
-        const newIndex = items.findIndex(item => item.id === over.id);
-        
-        if (onIndexChanged) {
-          onIndexChanged(arrayMove(items, oldIndex, newIndex));
-        }
 
-        return arrayMove(items, oldIndex, newIndex);
-      });
-    }
-  }
+    if (!over || active.id === over.id) return;
 
-  const handleDragStart = event => setActiveItem(event.active.data.current.item);
+    const oldIndex = items.findIndex(item => item.id === active.id);
+    const newIndex = items.findIndex(item => item.id === over.id);
 
-  const onSelect = (item, index) => {
-    setCurrent(index);
+    if (oldIndex < 0 || newIndex < 0) return;
+
+    const updated = arrayMove(items, oldIndex, newIndex);
+    setItems(updated);
+    onIndexChanged?.(updated);
   };
 
   return (
-    <DndContext 
+    <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragEnd={handleDragEnd}
-      onDragStart={handleDragStart}
+      onDragStart={event => setActiveItem(event.active.data.current?.item || null)}
     >
-      <SortableContext 
-        items={items}
-        strategy={verticalListSortingStrategy}
-      >
-        <ListGroup 
-          className="mb-5"
-        >
-          {items.map((item, index) => index >= current ? (
+      <SortableContext items={items} strategy={verticalListSortingStrategy}>
+        <ListGroup>
+          {items.map((item, index) => (
             <MusicItem
-              key={item.id} 
-              index={index} 
+              key={item.id}
+              index={index}
               item={item}
-              fromPlaylist={true}
-              onSelect={onSelect}
+              fromPlaylist
+              onSelect={(selected, position) => playAt(position)}
+              onRemove={onRemove ? () => onRemove(item.id) : null}
             />
-          ) : null)}
-          <DragOverlay>
-            {active_item ? (
-              <MusicItem
-                item={active_item} 
-                fromPlaylist={true}
-              /> 
-            ): null}
-          </DragOverlay>
+          ))}
         </ListGroup>
+        <DragOverlay>
+          {activeItem ? <MusicItem item={activeItem} fromPlaylist /> : null}
+        </DragOverlay>
       </SortableContext>
     </DndContext>
   );
 }
 
-export default App;
+export default Playlist;

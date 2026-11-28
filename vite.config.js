@@ -1,34 +1,42 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-
-import { nodeModulesPolyfillPlugin } from 'esbuild-plugins-node-modules-polyfill';
-import externals from 'rollup-plugin-node-externals';
+import { fileURLToPath, URL } from 'node:url';
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { blobApiDevServer } from './server/vite-plugin.js';
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      src: "/src",
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+
+  return {
+    plugins: [
+      react(),
+      // Utilities only: Bootstrap owns the global base styles and theme.
+      tailwindcss(),
+      blobApiDevServer({ token: env.BLOB_READ_WRITE_TOKEN }),
+    ],
+    resolve: {
+      alias: {
+        src: fileURLToPath(new URL('./src', import.meta.url)),
+        // The package's `browser` entry is missing and its CommonJS entry pulls
+        // in Node/React Native readers, so use the shipped browser bundle.
+        jsmediatags: fileURLToPath(
+          new URL('./node_modules/jsmediatags/dist/jsmediatags.min.js', import.meta.url)
+        ),
+      },
     },
-  },
-  optimizeDeps: {
-    esbuildOptions: {
-      // Enable esbuild polyfill plugins
-      plugins: [
-        nodeModulesPolyfillPlugin(),
-      ],
+    build: {
+      outDir: 'dist',
+      sourcemap: false,
+      rolldownOptions: {
+        output: {
+          manualChunks: id => {
+            if (/node_modules\/(antd|@ant-design|rc-)/.test(id)) return 'antd';
+            if (/node_modules\/(react|react-dom|react-router|react-router-dom)\//.test(id)) return 'react';
+            return undefined;
+          },
+        },
+      },
     },
-    // exclude: ['js-big-decimal']
-  },
-  build: {
-    rollupOptions: {
-      plugins: [
-        externals()
-      ],
-    },
-  },
-  define: {
-    'process.env': {}
-  },
-})
+  };
+});

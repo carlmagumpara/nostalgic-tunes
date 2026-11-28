@@ -1,0 +1,52 @@
+const request = async (path, options = {}) => {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      Accept: 'application/json',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {}),
+    },
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || `Request failed (${response.status})`);
+  }
+
+  return data;
+};
+
+export const getTracks = () => request('/api/tracks');
+
+export const createTracks = tracks =>
+  request('/api/tracks', {
+    method: 'POST',
+    body: JSON.stringify({ tracks }),
+  });
+
+export const deleteTrack = id =>
+  request(`/api/tracks?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+
+/**
+ * Direct-to-Blob upload. The read/write token stays on the server; the
+ * browser only receives a short-lived client token from /api/upload.
+ */
+export const uploadAsset = async (pathname, file, onProgress) => {
+  // Loaded only when an upload starts to keep the player's initial bundle small.
+  const { upload } = await import('@vercel/blob/client');
+
+  return upload(pathname, file, {
+    access: 'public',
+    handleUploadUrl: '/api/upload',
+    clientPayload: JSON.stringify({
+      contentType: file.type,
+      size: file.size,
+    }),
+    onUploadProgress: ({ percentage }) => {
+      onProgress?.(percentage);
+    },
+  });
+};

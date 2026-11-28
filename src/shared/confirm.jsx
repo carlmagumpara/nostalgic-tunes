@@ -1,10 +1,39 @@
-import { createConfirmation } from 'react-confirm';
-import Dialog from './confirmable';
+import { createContext, useCallback, useContext, useState } from 'react';
+import { Button, Modal } from 'react-bootstrap';
 
-// create confirm function
-export const confirm = createConfirmation(Dialog);
+const Context = createContext();
 
-// This is optional. But wrapping function makes it easy to use.
-export function confirmWrapper(confirmation, options = {}) {
-  return confirm({ confirmation, options });
-}
+export const ConfirmProvider = ({ children }) => {
+  const [dialog, setDialog] = useState(null);
+
+  const confirm = useCallback(options => new Promise(resolve => {
+    setDialog({ ...options, resolve });
+  }), []);
+
+  const close = result => {
+    dialog?.resolve(result);
+    setDialog(null);
+  };
+
+  return (
+    <Context.Provider value={confirm}>
+      {children}
+      <Modal show={Boolean(dialog)} onHide={() => close(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>{dialog?.title || 'Are you sure?'}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{dialog?.confirmation}</Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => close(false)}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={() => close(true)}>
+            {dialog?.confirmButtonText || 'Confirm'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+    </Context.Provider>
+  );
+};
+
+export const useConfirm = () => useContext(Context);

@@ -1,226 +1,450 @@
-import { createContext, useContext, useEffect, useState, useRef } from 'react';
-import { Container, Navbar, Button, Offcanvas, ListGroup } from 'react-bootstrap';
-import AudioPlayer, { RHAP_UI } from 'react-h5-audio-player';
-import { MdOutlineShuffle, MdQueueMusic } from 'react-icons/md';
-import logo from 'src/assets/logo.png';
-import 'react-h5-audio-player/lib/styles.css';
-import MusicItem from 'src/pages/songs/music-item';
-import Palylist from 'src/pages/songs/playlist';
-import { useMediaQuery } from 'react-responsive';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLibrary } from 'src/context/library';
+import { formatTime } from 'src/utils/audio';
+import Player from 'src/components/player';
 
 const Context = createContext();
 
-export const MusicPlayerProvider = ({ children }) => {
-  const player_ref = useRef(null);
-  const [current, setCurrent] = useState(parseInt(localStorage.getItem('current') ?? 0));
-  const [playlist, setPlaylist] = useState(JSON.parse(localStorage.getItem('playlist') ?? '[]'));
-  const [current_time, setCurrentTime] = useState(parseFloat(localStorage.getItem('current_time') ?? 0));
-  const [end_time, setEndTime] = useState(0);
-  const [status, setStatus] = useState('Stopped'); // Playing, Paused
-  const [shuffle, setShuffle] = useState(false);
-  const [show, setShow] = useState(false);
-  const isTabletOrMobile = useMediaQuery({ query: '(max-width: 1224px)' });
-
-  const handleClose = () => setShow(false);
-
-  const handleShow = () => setShow(true);
-
-  const durationToPercentage = (currentTime, totalDuration) => {
-    const percentage = (currentTime / totalDuration) * 100;
-
-    return percentage.toFixed(2);
+const readStored = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch {
+    return fallback;
   }
+};
 
-  const secondsToMinutes = (seconds) => {
-    const minutes = Math.floor(parseFloat(seconds) / 60);
-    const remainingSeconds = Math.round(parseFloat(seconds) % 60);
-    return `${minutes}:${remainingSeconds}`;
-  };
+const clamp = (value, min, max) => Math.min(Math.max(Number(value) || 0, min), max);
+
+export const MusicPlayerProvider = ({ children }) => {
+  const { tracks = [], loading } = useLibrary();
+  const audioRef = useRef(null);
+  const shouldPlayRef = useRef(false);
+  const actionsRef = useRef({});
+  const lastSavedSecond = useRef(-1);
+  const progressRef = useRef(readStored('nt-progress', {}) || {});
+
+  const [playlist, setPlaylist] = useState(() => {
+    const stored = readStored('nt-queue', []);
+    return Array.isArray(stored) ? stored : [];
+  });
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    const stored = readStored('nt-current', 0);
+    return Number.isInteger(stored) && stored >= 0 ? stored : 0;
+  });
+  const [volume, setVolume] = useState(() => clamp(readStored('nt-volume', 0.8), 0, 1));
+  const [muted, setMuted] = useState(() => Boolean(readStored('nt-muted', false)));
+  const [rate, setRate] = useState(() => clamp(readStored('nt-rate', 1), 0.5, 3));
+  const [shuffle, setShuffle] = useState(() => Boolean(readStored('nt-shuffle', false)));
+  const [repeat, setRepeat] = useState(() => {
+    const stored = readStored('nt-repeat', 'all');
+    return ['off', 'all', 'one'].includes(stored) ? stored : 'all';
+  });
+
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [error, setError] = useState(null);
+
+  const currentTrack = playlist[currentIndex] || null;
+
+  // Keep the queue in sync with the library (deletions, fresh deployments).
+  useEffect(() => {
+    if (loading) return;
+
+    setPlaylist(previous => {
+      const valid = previous.filter(item => tracks.some(track => track.id === item.id));
+      return valid.length === previous.length ? previous : valid;
+    });
+  }, [tracks, loading]);
 
   useEffect(() => {
-    localStorage.setItem('playlist', JSON.stringify(playlist));
-    localStorage.setItem('current', current);
-    localStorage.setItem('current_time', current_time);
-  }, [current, playlist, current_time]);
+    if (currentIndex > playlist.length - 1) {
+      setCurrentIndex(0);
+    }
+  }, [currentIndex, playlist.length]);
 
   useEffect(() => {
+    localStorage.setItem('nt-queue', JSON.stringify(playlist));
+  }, [playlist]);
+
+  useEffect(() => {
+    localStorage.setItem('nt-current', JSON.stringify(currentIndex));
+  }, [currentIndex]);
+
+  useEffect(() => {
+    localStorage.setItem('nt-settings', JSON.stringify({ volume, muted, rate, shuffle, repeat }));
+  }, [volume, muted, rate, shuffle, repeat]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.volume = volume;
+    audio.muted = muted;
+    audio.playbackRate = rate;
+  }, [volume, muted, rate]);
+
+  const playPromise = useCallback(audio => {
+    if (!audio || !audio.src) return;
+
+    audio.play().catch(() => {
+      setError('Playback could not start. Try another track.');
+      setIsPlaying(false);
+      shouldPlayRef.current = false;
+    });
+  }, []);
+
+  // Load a new source only when the actual track changes.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    setError(null);
     setCurrentTime(0);
-  }, [current]);
+    setDuration(0);
+    setIsBuffering(Boolean(currentTrack));
+    lastSavedSecond.current = -1;
+
+    if (!currentTrack?.fileUrl) {
+      audio.removeAttribute('src');
+      audio.load();
+      return;
+    }
+
+    audio.src = currentTrack.fileUrl;
+    audio.load();
+
+    if (shouldPlayRef.current) playPromise(audio);
+  }, [currentTrack, playPromise]);
+
+  const seek = useCallback(time => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(audio.duration)) return;
+
+    const next = clamp(time, 0, audio.duration);
+    audio.currentTime = next;
+    setCurrentTime(next);
+  }, []);
+
+  const changeVolume = useCallback(value => {
+    const next = clamp(value, 0, 1);
+    setVolume(next);
+    if (next > 0) setMuted(false);
+  }, []);
+
+  const toggleMute = useCallback(() => setMuted(previous => !previous), []);
+
+  const changeRate = useCallback(value => setRate(clamp(value, 0.5, 3)), []);
+
+  const toggleShuffle = useCallback(() => setShuffle(previous => !previous), []);
+
+  const cycleRepeat = useCallback(() => {
+    setRepeat(previous => ({ off: 'all', all: 'one', one: 'off' }[previous] || 'all'));
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !currentTrack) return;
+
+    if (audio.paused) {
+      shouldPlayRef.current = true;
+      playPromise(audio);
+    } else {
+      shouldPlayRef.current = false;
+      audio.pause();
+    }
+  }, [currentTrack, playPromise]);
+
+  const playAt = useCallback((index, tracksToPlay = null) => {
+    if (tracksToPlay) setPlaylist(tracksToPlay);
+
+    const list = tracksToPlay || playlist;
+    if (!list.length) return;
+
+    const next = clamp(index, 0, list.length - 1);
+    shouldPlayRef.current = true;
+    setCurrentIndex(next);
+  }, [playlist]);
+
+  const next = useCallback(() => {
+    if (!playlist.length) return;
+
+    const audio = audioRef.current;
+    shouldPlayRef.current = Boolean(audio && !audio.paused);
+
+    let index;
+
+    if (shuffle && playlist.length > 1) {
+      do {
+        index = Math.floor(Math.random() * playlist.length);
+      } while (index === currentIndex);
+    } else if (currentIndex + 1 < playlist.length) {
+      index = currentIndex + 1;
+    } else if (repeat === 'all') {
+      index = 0;
+    } else {
+      shouldPlayRef.current = false;
+      return;
+    }
+
+    setCurrentIndex(index);
+  }, [playlist, shuffle, currentIndex, repeat]);
+
+  const previous = useCallback(() => {
+    if (!playlist.length) return;
+
+    const audio = audioRef.current;
+    shouldPlayRef.current = Boolean(audio && !audio.paused);
+
+    if (audio && audio.currentTime > 3) {
+      seek(0);
+      return;
+    }
+
+    setCurrentIndex(currentIndex > 0 ? currentIndex - 1 : (repeat === 'all' ? playlist.length - 1 : 0));
+  }, [playlist.length, currentIndex, repeat, seek]);
+
+  const removeFromQueue = useCallback(id => {
+    const index = playlist.findIndex(item => item.id === id);
+    if (index < 0) return;
+
+    const updated = playlist.filter((_, itemIndex) => itemIndex !== index);
+    if (index === currentIndex) shouldPlayRef.current = false;
+    if (index < currentIndex) setCurrentIndex(currentIndex - 1);
+
+    setPlaylist(updated);
+  }, [playlist, currentIndex]);
+
+  const clearQueue = useCallback(() => {
+    shouldPlayRef.current = false;
+    audioRef.current?.pause();
+    setPlaylist([]);
+    setCurrentIndex(0);
+  }, []);
+
+  const handleLoadedMetadata = useCallback(event => {
+    const audio = event.target;
+    setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+
+    const saved = progressRef.current[currentTrack?.id];
+    if (saved && saved < audio.duration - 1) {
+      audio.currentTime = saved;
+      setCurrentTime(saved);
+    }
+  }, [currentTrack?.id]);
+
+  const handleTimeUpdate = useCallback(event => {
+    const now = event.target.currentTime;
+    setCurrentTime(now);
+
+    const second = Math.floor(now);
+    if (second === lastSavedSecond.current) return;
+
+    lastSavedSecond.current = second;
+    const id = playlist[currentIndex]?.id;
+
+    if (id) {
+      progressRef.current = { ...progressRef.current, [id]: now };
+      localStorage.setItem('nt-progress', JSON.stringify(progressRef.current));
+    }
+  }, [playlist, currentIndex]);
+
+  const handleEnded = useCallback(() => {
+    const audio = audioRef.current;
+
+    if (repeat === 'one' && audio) {
+      audio.currentTime = 0;
+      playPromise(audio);
+      return;
+    }
+
+    shouldPlayRef.current = true;
+    next();
+  }, [repeat, next, playPromise]);
+
+  const handleError = useCallback(() => {
+    if (!currentTrack) return;
+
+    setIsPlaying(false);
+    setIsBuffering(false);
+    setError(`Could not load "${currentTrack.title}". The file may be unsupported or unavailable.`);
+  }, [currentTrack]);
+
+  actionsRef.current = {
+    togglePlay,
+    next,
+    previous,
+    seek,
+    changeVolume,
+    toggleMute,
+    changeRate,
+    toggleShuffle,
+    cycleRepeat,
+  };
+
+  // Media Session integration (OS-level controls and lock screen).
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return undefined;
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: currentTrack?.title || 'Nostalgic Tunes',
+      artist: currentTrack?.artist || '',
+      album: currentTrack?.album || '',
+      artwork: currentTrack?.picture ? [{ src: currentTrack.picture }] : [],
+    });
+
+    const handlers = {
+      play: () => actionsRef.current.togglePlay(),
+      pause: () => actionsRef.current.togglePlay(),
+      previoustrack: () => actionsRef.current.previous(),
+      nexttrack: () => actionsRef.current.next(),
+      seekto: event => actionsRef.current.seek(event.seekTime ?? 0),
+    };
+
+    Object.entries(handlers).forEach(([action, handler]) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch {
+        // Unsupported action on this browser.
+      }
+    });
+
+    return () => {
+      Object.keys(handlers).forEach(action => {
+        try {
+          navigator.mediaSession.setActionHandler(action, null);
+        } catch {
+          // Unsupported action on this browser.
+        }
+      });
+    };
+  }, [currentTrack]);
+
+  // Global keyboard shortcuts. Inputs keep their native behaviour.
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+
+      const audio = audioRef.current;
+      const actions = actionsRef.current;
+
+      switch (event.key) {
+        case ' ':
+          event.preventDefault();
+          actions.togglePlay();
+          break;
+        case 'ArrowRight':
+          event.preventDefault();
+          actions.seek((audio?.currentTime || 0) + 5);
+          break;
+        case 'ArrowLeft':
+          event.preventDefault();
+          actions.seek((audio?.currentTime || 0) - 5);
+          break;
+        case 'ArrowUp':
+          event.preventDefault();
+          actions.changeVolume((audio?.volume || 0) + 0.05);
+          break;
+        case 'ArrowDown':
+          event.preventDefault();
+          actions.changeVolume((audio?.volume || 0) - 0.05);
+          break;
+        case 'm':
+        case 'M':
+          actions.toggleMute();
+          break;
+        case 'n':
+        case 'N':
+          actions.next();
+          break;
+        case 'p':
+        case 'P':
+          actions.previous();
+          break;
+        case 's':
+        case 'S':
+          actions.toggleShuffle();
+          break;
+        case 'r':
+        case 'R':
+          actions.cycleRepeat();
+          break;
+        default:
+          break;
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
-    document.title = playlist[current] ? `${playlist[current]?.title} - ${playlist[current]?.artist}` : 'Nostalgic Tunes';
+    document.title = currentTrack
+      ? `${currentTrack.title} - ${currentTrack.artist || 'Nostalgic Tunes'}`
+      : 'Nostalgic Tunes';
+  }, [currentTrack]);
 
-    if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-            title: playlist[current]?.title,
-            artist: playlist[current]?.artist,
-            album: playlist[current]?.album,
-            artwork: playlist[current]?.picture ? [
-              {
-                src: playlist[current]?.picture,
-                // sizes: '256x256,384x384,512x512',
-                // type: 'image/jpeg',
-              },
-            ] : []
-        });
-
-        navigator.mediaSession.setActionHandler('play', () => player?.audio.current.play());
-        navigator.mediaSession.setActionHandler('pause', () => player?.audio.current.pause());
-        navigator.mediaSession.setActionHandler('stop', () => player?.audio.current.stop());
-        // navigator.mediaSession.setActionHandler('seekbackward', () => { /* Code excerpted. */ });
-        // navigator.mediaSession.setActionHandler('seekforward', () => { /* Code excerpted. */ });
-        // navigator.mediaSession.setActionHandler('seekto', () => { /* Code excerpted. */ });
-        navigator.mediaSession.setActionHandler('previoustrack', () => onClickPrevious());
-        navigator.mediaSession.setActionHandler('nexttrack', () => onClickNext());
-        // navigator.mediaSession.setActionHandler('skipad', () => { /* Code excerpted. */ });
-    }
-
-  }, [current, status, playlist]);
-
-  const onPlay = () => {
-
-    setStatus('Playing');
-  };
-
-  const onPause = () => {
-
-    setStatus('Paused');
-  };
-
-  const onEnded = () => {
-    onClickNext();
-    setStatus('Ended');
-  };
-
-  const onClickNext = () => {
-    if(playlist.length !== current + 1) {
-      setCurrent(current + 1);
-    } else {
-      setCurrent(0);
-    }
-  };
-
-  const onClickPrevious = () => {
-    if(current !== 0) {
-      setCurrent(current - 1);
-    }
-  };
-
-  const onListen = e => {
-    setCurrentTime(parseFloat(e.target.currentTime));
-    setEndTime(parseFloat(e.target.duration));
-  };
-
-  const shuffleRange = (array, startIndex, endIndex) => {
-    if (startIndex < 0 || endIndex >= array.length || startIndex >= endIndex) {
-      throw new Error('Invalid range specified');
-    }
-
-    const rangeToShuffle = array.slice(startIndex, endIndex + 1);
-
-    for (let i = rangeToShuffle.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [rangeToShuffle[i], rangeToShuffle[j]] = [rangeToShuffle[j], rangeToShuffle[i]];
-    }
-    
-    for (let i = startIndex, j = 0; i <= endIndex; i++, j++) {
-      array[i] = rangeToShuffle[j];
-    }
-    
-    return array;
-  };
+  const value = useMemo(() => ({
+    audioRef,
+    currentTrack,
+    currentIndex,
+    setCurrentIndex,
+    playlist,
+    setPlaylist,
+    isPlaying,
+    isBuffering,
+    error,
+    clearError: () => setError(null),
+    currentTime,
+    duration,
+    volume,
+    muted,
+    rate,
+    shuffle,
+    repeat,
+    formatTime,
+    secondsToMinutes: formatTime,
+    playAt,
+    togglePlay,
+    next,
+    previous,
+    seek,
+    changeVolume,
+    toggleMute,
+    changeRate,
+    toggleShuffle,
+    cycleRepeat,
+    removeFromQueue,
+    clearQueue,
+  }), [
+    currentTrack, currentIndex, playlist, isPlaying, isBuffering, error,
+    currentTime, duration, volume, muted, rate, shuffle, repeat,
+    playAt, togglePlay, next, previous, seek, changeVolume, toggleMute,
+    changeRate, toggleShuffle, cycleRepeat, removeFromQueue, clearQueue,
+  ]);
 
   return (
-    <Context.Provider
-      value={{ 
-        player: player_ref.current ?? null, 
-        current, 
-        setCurrent, 
-        status, 
-        playlist, 
-        setPlaylist, 
-        secondsToMinutes,
-        onClickNext,
-        onClickPrevious,
-        shuffleRange,
-       }}
-    >
-      <div style={{ paddingBottom: 200 }}>
-        {children}
-      </div>
-      <Navbar fixed="bottom" className="bg-body opacity-75 p-0">
-        <div style={{ width: '100%' }}>
-          <AudioPlayer
-            ref={player_ref}
-            onLoadedData={e => e.target.currentTime = current_time}
-            header={
-              <>
-                <div className="d-flex justify-content-between align-items-center">
-                  <div className="d-flex">
-                    <div className="flex-shrink-0">
-                      <img style={{ width: 40 }} className="rounded border" src={playlist[current]?.picture ?? logo} alt={playlist[current]?.title ?? 'Title'} />
-                    </div>
-                    <div className="flex-grow-1 ms-3">
-                      <h6 className="mb-0 small">{playlist[current]?.title ?? 'Title'}</h6>
-                      <p className="mb-0 small">{playlist[current]?.artist ?? 'Artist'} | {playlist[current]?.album ?? 'Album'}</p>
-                    </div>
-                  </div>
-                  {status}
-                </div>
-              </>
-            }
-            layout="stacked"
-            autoPlay={false}
-            src={playlist[current]?.fileUrl ?? ''}
-            onPlay={onPlay}
-            onPause={onPause}
-            onEnded={onEnded}
-            onListen={onListen}
-            onClickNext={onClickNext}
-            onClickPrevious={onClickPrevious}
-            showJumpControls={false}
-            showSkipControls
-            showFilledVolume
-            customAdditionalControls={
-              [
-                (
-                  <Button
-                    variant="link"
-                    style={{ color: '#aeaeae' }}
-                    onClick={() => setPlaylist(shuffleRange([...playlist], current + 1, playlist.length - 1))}
-                  >
-                    <MdOutlineShuffle size={26} />
-                  </Button>
-                ),
-                (
-                  <Button
-                    variant="link"
-                    style={{ color: '#aeaeae' }}
-                    onClick={handleShow}
-                  >
-                    <MdQueueMusic size={26} />
-                  </Button>
-                ),
-                RHAP_UI.LOOP,
-              ]
-            }
-          />
-        </div>
-      </Navbar>
-      <Offcanvas show={show} onHide={handleClose} placement="end" size="md" backdrop={false}>
-        <Offcanvas.Header closeButton>
-          <Offcanvas.Title>Queue</Offcanvas.Title>
-        </Offcanvas.Header>
-        <Offcanvas.Body>
-          <ListGroup className="mb-3">
-            <Palylist
-              key={JSON.stringify(playlist ?? [])}
-              data={(playlist ?? [])}
-              onIndexChanged={items => setPlaylist(items)}
-            />
-          </ListGroup>
-        </Offcanvas.Body>
-      </Offcanvas>
+    <Context.Provider value={value}>
+      <div className="nt-player-offset">{children}</div>
+      <Player />
+      <audio
+        ref={audioRef}
+        preload="metadata"
+        onLoadedMetadata={handleLoadedMetadata}
+        onTimeUpdate={handleTimeUpdate}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onWaiting={() => setIsBuffering(true)}
+        onPlaying={() => setIsBuffering(false)}
+        onCanPlay={() => setIsBuffering(false)}
+        onEnded={handleEnded}
+        onError={handleError}
+      />
     </Context.Provider>
   );
 };

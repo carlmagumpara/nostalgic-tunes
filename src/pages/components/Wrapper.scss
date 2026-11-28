@@ -1,17 +1,9 @@
-#wrapper {
-
-}
-
-#sidebar-wrapper {
-  background-color: #e2e8f0;
-  .nav {
-    .nav-link {
-      font-weight: bold;
-      color: #333333;
-    }
-  }
-}
-
+#wrapper,
+#sidebar-wrapper,
 #page-content-wrapper {
+  // Legacy layout hooks kept for existing themes.
+}
 
+.nt-content {
+  padding-top: 80px;
 }

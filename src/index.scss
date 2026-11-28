@@ -1,13 +1,44 @@
-.rhap_container {
-  background-color: rgba(var(--bs-body-bg-rgb), var(--bs-bg-opacity)) !important;
+:root {
+  --nt-radius: 0.75rem;
 }
 
-// .rhap_progress-section .rhap_progress-container {
-//   width: 100%;
-// }
+body {
+  min-height: 100vh;
+}
 
-// .rhap_progress-section .rhap_time {
-//   color: red;
-//   font-size: red;
-//   font-weight: 700;
-// }
+.nt-group-art {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+}
+
+.nt-track__art {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+}
+
+.nt-dropzone {
+  padding: 4rem 1rem;
+  border: 2px dashed rgba(128, 128, 128, 0.5);
+  border-radius: var(--nt-radius);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover,
+  &--active {
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.05);
+  }
+}
+
+// Keep long titles and metadata from stretching flex rows.
+.min-w-0 {
+  min-width: 0;
+}
+
+@supports (-webkit-touch-callout: none) {
+  .nt-player__speed {
+    font-size: 1rem;
+  }
+}

@@ -1,64 +1,70 @@
-import { useEffect, useState } from 'react';
-import { useFirebase, useFirestoreConnect } from 'react-redux-firebase';
-import { useSelector } from 'react-redux';
+import { useMemo } from 'react';
 import { Card, ListGroup } from 'react-bootstrap';
-import MusicItem from './music-item';
-import { useMusicPlayer } from 'src/context/music-player';
 import { useParams } from 'react-router-dom';
+import MusicItem from './music-item';
+import { useLibrary } from 'src/context/library';
+import { useMusicPlayer } from 'src/context/music-player';
+import { useAntMessage } from 'src/context/ant-message';
+import { useConfirm } from 'src/shared/confirm';
 import { titleCase } from 'src/utils';
 
 function MusicList() {
   const { key, value } = useParams();
-  const auth = useSelector(state => state.firebase.auth);
-  const firebase = useFirebase();
-  const { player, current, setCurrent, status, playlist, setPlaylist } = useMusicPlayer();
-  useFirestoreConnect([
-    { 
-      collection: 'profiles',
-      doc: auth.uid,
-      subcollections: [
-        {
-          collection: 'musics',
-          ...((key && value) ? {
-            where: [[key, '==', value]],
-          } : {}),
-          orderBy: ['title', 'asc'],
-        }
-      ],
-      storeAs: `musics-${auth.uid}-${key ?? 'none'}-${value ?? 'none'}`,
-    },
-  ]);
+  const { tracks, removeTrack } = useLibrary();
+  const { playAt } = useMusicPlayer();
+  const confirm = useConfirm();
+  const antMessage = useAntMessage();
 
-  const data = useSelector(({ firestore }) => firestore.ordered[`musics-${auth.uid}-${key ?? 'none'}-${value ?? 'none'}`]);
-  const [musics, setMusics] = useState(data ?? []);
+  const musics = useMemo(() => {
+    const filtered = key && value
+      ? tracks.filter(track =>
+          String(track[key] || '').toLowerCase() === String(value).toLowerCase()
+        )
+      : tracks;
 
-  useEffect(() => {
-    if (data) {
-      setMusics(data);
+    return [...filtered].sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+  }, [tracks, key, value]);
+
+  const onSelect = (item, index) => playAt(index, musics);
+
+  const onDelete = async item => {
+    const confirmed = await confirm({
+      title: 'Delete song',
+      confirmation: `Delete "${item.title}" from your library? This cannot be undone.`,
+      confirmButtonText: 'Delete',
+    });
+
+    if (!confirmed) return;
+
+    try {
+      await removeTrack(item.id);
+      antMessage?.success('Song deleted');
+    } catch (error) {
+      antMessage?.error(error.message || 'Could not delete the song');
     }
-  }, [data]);
-
-  const onSelect = (item, index) => {
-    setCurrent(index);
-    setPlaylist(musics);
   };
 
   return (
-    <Card className="">
+    <Card>
       <Card.Body>
-        <h5 className="mb-3">{(key && value) ? `${titleCase(key)}: ${value}`: 'All Songs'} ({(musics ?? []).length})</h5>
-        <ListGroup 
-          className="mb-5"
-        >
-          {musics.map((item, index) => (
-            <MusicItem 
-              key={item.id} 
-              index={index}
-              item={item} 
-              onSelect={onSelect} 
-            />
-          ))}
-        </ListGroup>
+        <h5 className="mb-3">
+          {key && value ? `${titleCase(key)}: ${value}` : 'All Songs'} ({musics.length})
+        </h5>
+        {musics.length ? (
+          <ListGroup>
+            {musics.map((item, index) => (
+              <MusicItem
+                key={item.id}
+                index={index}
+                item={item}
+                onSelect={onSelect}
+                onRemove={() => onDelete(item)}
+              />
+            ))}
+          </ListGroup>
+        ) : (
+          <p className="text-secondary mb-0">No songs found. Upload a track to get started.</p>
+        )}
       </Card.Body>
     </Card>
   );
