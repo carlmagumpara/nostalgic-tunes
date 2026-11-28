@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ListGroup } from 'react-bootstrap';
 import {
   DndContext,
   DragOverlay,
@@ -56,7 +55,7 @@ function Playlist({ data = [], onIndexChanged = null, onRemove = null }) {
       onDragStart={event => setActiveItem(event.active.data.current?.item || null)}
     >
       <SortableContext items={items} strategy={verticalListSortingStrategy}>
-        <ListGroup>
+        <div className="flex flex-col gap-1">
           {items.map((item, index) => (
             <MusicItem
               key={item.id}
@@ -67,9 +66,13 @@ function Playlist({ data = [], onIndexChanged = null, onRemove = null }) {
               onRemove={onRemove ? () => onRemove(item.id) : null}
             />
           ))}
-        </ListGroup>
+        </div>
         <DragOverlay>
-          {activeItem ? <MusicItem item={activeItem} fromPlaylist /> : null}
+          {activeItem ? (
+            <div className="rounded-xl bg-ink-800 shadow-2xl shadow-black/50">
+              <MusicItem item={activeItem} fromPlaylist />
+            </div>
+          ) : null}
         </DragOverlay>
       </SortableContext>
     </DndContext>

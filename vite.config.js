@@ -11,7 +11,6 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
-      // Utilities only: Bootstrap owns the global base styles and theme.
       tailwindcss(),
       blobApiDevServer({ token: env.BLOB_READ_WRITE_TOKEN }),
     ],
@@ -31,7 +30,6 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           manualChunks: id => {
-            if (/node_modules\/(antd|@ant-design|rc-)/.test(id)) return 'antd';
             if (/node_modules\/(react|react-dom|react-router|react-router-dom)\//.test(id)) return 'react';
             return undefined;
           },

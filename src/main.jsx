@@ -1,16 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-
-import 'bootstrap/dist/css/bootstrap.min.css';
-import 'src/bootstrap-themes/bootstrap.min (2).css';
-import 'src/tailwind.css';
-import 'src/index.scss';
-
 import { BrowserRouter } from 'react-router-dom';
 import App from 'src/App';
 import { LibraryProvider } from 'src/context/library';
-import { AntMessageProvider } from 'src/context/ant-message';
+import { ToastProvider } from 'src/context/toast';
 import { ConfirmProvider } from 'src/shared/confirm';
+import 'src/index.css';
 
 const root = createRoot(document.getElementById('root'));
 
@@ -18,11 +13,11 @@ root.render(
   <StrictMode>
     <LibraryProvider>
       <BrowserRouter>
-        <ConfirmProvider>
-          <AntMessageProvider>
+        <ToastProvider>
+          <ConfirmProvider>
             <App />
-          </AntMessageProvider>
-        </ConfirmProvider>
+          </ConfirmProvider>
+        </ToastProvider>
       </BrowserRouter>
     </LibraryProvider>
   </StrictMode>

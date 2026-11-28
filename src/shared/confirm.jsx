@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState } from 'react';
-import { Button, Modal } from 'react-bootstrap';
+import Button from 'src/components/ui/Button';
+import Modal from 'src/components/ui/Modal';
 
 const Context = createContext();
 
@@ -18,19 +19,21 @@ export const ConfirmProvider = ({ children }) => {
   return (
     <Context.Provider value={confirm}>
       {children}
-      <Modal show={Boolean(dialog)} onHide={() => close(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>{dialog?.title || 'Are you sure?'}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>{dialog?.confirmation}</Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => close(false)}>
-            Cancel
-          </Button>
-          <Button variant="danger" onClick={() => close(true)}>
-            {dialog?.confirmButtonText || 'Confirm'}
-          </Button>
-        </Modal.Footer>
+      <Modal
+        open={Boolean(dialog)}
+        onClose={() => close(false)}
+        title={dialog?.title || 'Are you sure?'}
+        size="sm"
+        footer={(
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => close(false)}>Cancel</Button>
+            <Button variant="danger" onClick={() => close(true)}>
+              {dialog?.confirmButtonText || 'Confirm'}
+            </Button>
+          </div>
+        )}
+      >
+        <p className="text-sm leading-relaxed text-slate-300">{dialog?.confirmation}</p>
       </Modal>
     </Context.Provider>
   );

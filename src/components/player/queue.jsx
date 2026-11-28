@@ -1,6 +1,8 @@
-import { Button } from 'react-bootstrap';
+import Button from 'src/components/ui/Button';
+import EmptyState from 'src/components/ui/EmptyState';
 import Playlist from 'src/pages/songs/playlist';
 import { useMusicPlayer } from 'src/context/music-player';
+import { FaListUl } from 'react-icons/fa';
 
 const Queue = () => {
   const {
@@ -21,9 +23,11 @@ const Queue = () => {
 
   return (
     <>
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <span className="text-secondary small">{playlist.length} track{playlist.length === 1 ? '' : 's'}</span>
-        <Button variant="link" size="sm" onClick={clearQueue} disabled={!playlist.length}>
+      <div className="mb-4 flex items-center justify-between">
+        <span className="text-xs font-medium text-slate-400">
+          {playlist.length} track{playlist.length === 1 ? '' : 's'}
+        </span>
+        <Button variant="ghost" size="sm" onClick={clearQueue} disabled={!playlist.length}>
           Clear queue
         </Button>
       </div>
@@ -34,7 +38,11 @@ const Queue = () => {
           onRemove={removeFromQueue}
         />
       ) : (
-        <p className="text-secondary">Your queue is empty. Pick a song from your library.</p>
+        <EmptyState
+          icon={FaListUl}
+          title="Your queue is empty"
+          description="Pick a song from your library to start listening."
+        />
       )}
     </>
   );

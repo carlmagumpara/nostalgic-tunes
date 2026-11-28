@@ -1,6 +1,6 @@
 # Nostalgic Tunes
 
-A responsive music library and MP3 player built with **React, Vite, Tailwind CSS, Bootstrap and JavaScript (JSX)**. Audio files and artwork are stored in **Vercel Blob** through server-side API routes — there is no Firebase dependency.
+A responsive music library and MP3 player built with **React, Vite, Tailwind CSS and JavaScript (JSX)**. The interface uses a dark, glassy Tailwind design system with reusable UI components. Audio files and artwork are stored in **Vercel Blob** through server-side API routes — there is no Firebase dependency.
 
 ## Features
 

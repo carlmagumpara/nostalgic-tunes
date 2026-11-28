@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Button, ListGroup, ProgressBar, Spinner } from 'react-bootstrap';
 import Dropzone from 'react-dropzone';
 import jsmediatags from 'jsmediatags';
 import { v4 as uuidv4 } from 'uuid';
+import { FaCloudUploadAlt, FaTrash } from 'react-icons/fa';
 import { uploadAsset } from 'src/api/library';
 import { useLibrary } from 'src/context/library';
-import { useAntMessage } from 'src/context/ant-message';
+import { useToast } from 'src/context/toast';
+import Button from 'src/components/ui/Button';
+import IconButton from 'src/components/ui/IconButton';
+import Spinner from 'src/components/ui/Spinner';
 import logo from 'src/assets/logo.png';
 import { extensionForImageType, extensionForMimeType, formatBytes } from 'src/utils/audio';
 
@@ -67,7 +70,7 @@ const coverFromFile = async (tags, id) => {
 
 function MusicUploader({ handleClose }) {
   const { addTracks } = useLibrary();
-  const antMessage = useAntMessage();
+  const toast = useToast();
 
   const [staged, setStaged] = useState([]);
   const [preparing, setPreparing] = useState(false);
@@ -76,17 +79,17 @@ function MusicUploader({ handleClose }) {
 
   const onDrop = async (acceptedFiles, fileRejections) => {
     fileRejections.forEach(({ file, errors }) => {
-      antMessage?.error(`${file.name}: ${errors.map(error => error.message).join(', ')}`);
+      toast?.error(`${file.name}: ${errors.map(error => error.message).join(', ')}`);
     });
 
     const valid = acceptedFiles.filter(file => {
       if (!ACCEPT[file.type]) {
-        antMessage?.error(`${file.name} is not a supported audio file`);
+        toast?.error(`${file.name} is not a supported audio file`);
         return false;
       }
 
       if (file.size > MAX_SIZE) {
-        antMessage?.error(`${file.name} is larger than 100 MB`);
+        toast?.error(`${file.name} is larger than 100 MB`);
         return false;
       }
 
@@ -121,10 +124,15 @@ function MusicUploader({ handleClose }) {
 
       setStaged(previous => [...previous, ...prepared]);
     } catch (error) {
-      antMessage?.error(error.message || 'Could not read the selected files');
+      toast?.error(error.message || 'Could not read the selected files');
     } finally {
       setPreparing(false);
     }
+  };
+
+  const clearStaged = () => {
+    staged.forEach(item => URL.revokeObjectURL(item.preview));
+    setStaged([]);
   };
 
   const discard = id => {
@@ -182,12 +190,11 @@ function MusicUploader({ handleClose }) {
       }
 
       await addTracks(metadata);
-      staged.forEach(item => URL.revokeObjectURL(item.preview));
-      setStaged([]);
-      antMessage?.success(`${metadata.length} song${metadata.length === 1 ? '' : 's'} added to your library`);
+      clearStaged();
+      toast?.success(`${metadata.length} song${metadata.length === 1 ? '' : 's'} added to your library`);
       handleClose();
     } catch (error) {
-      antMessage?.error(error.message || 'Upload failed. Please try again.');
+      toast?.error(error.message || 'Upload failed. Please try again.');
     } finally {
       setUploading(false);
       setProgress({});
@@ -200,19 +207,37 @@ function MusicUploader({ handleClose }) {
         {({ getRootProps, getInputProps, isDragActive }) => (
           <section
             {...getRootProps()}
-            className={`nt-dropzone text-center ${isDragActive ? 'nt-dropzone--active' : ''}`}
+            className={`cursor-pointer rounded-2xl border-2 border-dashed px-6 py-12 text-center transition duration-150 ${
+              isDragActive
+                ? 'border-brand-400 bg-brand-500/10'
+                : 'border-white/15 bg-ink-850/40 hover:border-brand-400/50 hover:bg-brand-500/5'
+            }`}
           >
             <input {...getInputProps()} />
             {preparing ? (
-              <div className="d-flex align-items-center justify-content-center gap-2">
-                <Spinner animation="border" size="sm" /> Reading file information...
+              <div className="flex flex-col items-center gap-3 text-sm text-slate-300">
+                <Spinner className="text-2xl text-brand-300" />
+                Reading file information...
               </div>
             ) : (
               <>
-                <p className="mb-1 fw-semibold">
-                  {isDragActive ? 'Drop the files here' : "Drag 'n' drop files here, or click to select"}
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500/10 text-brand-300 ring-1 ring-brand-500/20">
+                  <FaCloudUploadAlt size={26} />
+                </div>
+                <p className="text-sm font-semibold text-white">
+                  {isDragActive ? 'Drop the files here' : "Drag 'n' drop your music here"}
                 </p>
-                <p className="mb-0 text-secondary small">MP3, M4A, WAV, AAC or OGG · up to 100 MB each</p>
+                <p className="mt-1 text-xs text-slate-400">or click to browse your device</p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {['MP3', 'M4A', 'WAV', 'AAC', 'OGG'].map(type => (
+                    <span key={type} className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-white/10">
+                      {type}
+                    </span>
+                  ))}
+                  <span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-white/10">
+                    up to 100 MB
+                  </span>
+                </div>
               </>
             )}
           </section>
@@ -220,54 +245,48 @@ function MusicUploader({ handleClose }) {
       </Dropzone>
 
       {staged.length ? (
-        <ListGroup className="mt-3">
+        <div className="mt-4 flex flex-col gap-2">
           {staged.map(item => (
-            <ListGroup.Item key={item.id} className="d-flex justify-content-between align-items-center gap-3">
-              <div className="d-flex align-items-center min-w-0">
-                <img className="nt-track__art rounded border flex-shrink-0" src={item.preview} alt="" />
-                <div className="ms-3 min-w-0">
-                  <h6 className="mb-0 small text-truncate">{item.title}</h6>
-                  <p className="mb-0 small text-secondary text-truncate">
+            <div
+              key={item.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-ink-850/60 p-2.5"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <img className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-white/10" src={item.preview} alt="" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-100">{item.title}</p>
+                  <p className="truncate text-xs text-slate-400">
                     {item.artist} · {item.album} · {formatBytes(item.file.size)}
                   </p>
                   {uploading ? (
-                    <ProgressBar
-                      className="mt-2"
-                      now={progress[item.id] || 0}
-                      animated
-                      aria-label={`Uploading ${item.title}`}
-                    />
+                    <div className="mt-2 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-brand-400 to-accent-400 transition-all duration-200"
+                        style={{ width: `${progress[item.id] || 0}%` }}
+                        role="progressbar"
+                        aria-label={`Uploading ${item.title}`}
+                        aria-valuenow={progress[item.id] || 0}
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                      />
+                    </div>
                   ) : null}
                 </div>
               </div>
-              <Button
-                variant="outline-danger"
-                size="sm"
-                disabled={uploading}
-                onClick={() => discard(item.id)}
-              >
-                Remove
-              </Button>
-            </ListGroup.Item>
+              <IconButton label={`Remove ${item.title}`} danger disabled={uploading} onClick={() => discard(item.id)}>
+                <FaTrash size={15} />
+              </IconButton>
+            </div>
           ))}
-        </ListGroup>
+        </div>
       ) : null}
 
-      <div className="d-flex justify-content-end align-items-center gap-2 mt-3">
-        <Button variant="secondary" disabled={uploading || !staged.length} onClick={() => {
-          staged.forEach(item => URL.revokeObjectURL(item.preview));
-          setStaged([]);
-        }}>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="outline" disabled={uploading || !staged.length} onClick={clearStaged}>
           Clear
         </Button>
-        <Button disabled={!staged.length || uploading} onClick={saveToList}>
-          {uploading ? (
-            <>
-              <Spinner animation="border" size="sm" className="me-2" /> Uploading...
-            </>
-          ) : (
-            'Save to Library'
-          )}
+        <Button loading={uploading} disabled={!staged.length} onClick={saveToList}>
+          {uploading ? 'Uploading...' : 'Save to Library'}
         </Button>
       </div>
     </>

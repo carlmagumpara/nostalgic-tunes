@@ -430,7 +430,7 @@ export const MusicPlayerProvider = ({ children }) => {
 
   return (
     <Context.Provider value={value}>
-      <div className="nt-player-offset">{children}</div>
+      {children}
       <Player />
       <audio
         ref={audioRef}

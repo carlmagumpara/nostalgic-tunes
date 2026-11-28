@@ -1,0 +1,137 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink-950: #070b14;
+  --color-ink-900: #0d1320;
+  --color-ink-850: #121a2a;
+  --color-ink-800: #182336;
+  --color-ink-700: #223049;
+  --color-ink-600: #30415e;
+  --color-brand-300: #c4b5fd;
+  --color-brand-400: #a78bfa;
+  --color-brand-500: #8b5cf6;
+  --color-brand-600: #7c3aed;
+  --color-accent-400: #38bdf8;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-ink-950);
+    color: #f1f5f9;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-500);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-400);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Range inputs need pseudo-elements, which utilities cannot style. */
+  .nt-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--color-brand-400) 0%,
+      var(--color-brand-400) var(--nt-fill, 0%),
+      rgba(148, 163, 184, 0.3) var(--nt-fill, 0%),
+      rgba(148, 163, 184, 0.3) 100%
+    );
+    cursor: pointer;
+    transition: filter 0.15s ease;
+  }
+
+  .nt-range:hover:not(:disabled) {
+    filter: brightness(1.15);
+  }
+
+  .nt-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--color-brand-300);
+    border: 2px solid var(--color-ink-900);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  }
+
+  .nt-range::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--color-brand-300);
+    border: 2px solid var(--color-ink-900);
+  }
+
+  .nt-range:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .nt-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  }
+
+  .nt-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .nt-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+  }
+}
+
+@keyframes nt-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nt-slide-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nt-slide-in {
+  from { transform: translateX(24px); opacity: 0.6; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.nt-animate-fade {
+  animation: nt-fade-in 0.18s ease-out both;
+}
+
+.nt-animate-up {
+  animation: nt-slide-up 0.28s ease-out both;
+}
+
+.nt-animate-in {
+  animation: nt-slide-in 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

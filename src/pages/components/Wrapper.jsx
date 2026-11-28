@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Col, Container, Modal, Nav, Navbar, Row } from 'react-bootstrap';
-import { Link, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   FaGuitar,
   FaMusic,
@@ -8,86 +7,116 @@ import {
   FaUpload,
   FaUsers,
 } from 'react-icons/fa';
-import { useMediaQuery } from 'react-responsive';
 import logo from 'src/assets/logo.png';
 import { useLibrary } from 'src/context/library';
 import { MusicPlayerProvider } from 'src/context/music-player';
+import Button from 'src/components/ui/Button';
+import Card from 'src/components/ui/Card';
+import Modal from 'src/components/ui/Modal';
 import LogoLoader from 'src/shared/logo-loader';
 import MusicUploader from 'src/pages/songs/music-uploader';
-import './Wrapper.scss';
+
+const LINKS = [
+  { to: '/', label: 'All Songs', icon: FaMusic },
+  { to: '/albums', label: 'Albums', icon: FaRecordVinyl },
+  { to: '/artists', label: 'Artists', icon: FaUsers },
+  { to: '/genres', label: 'Genres', icon: FaGuitar },
+];
+
+const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+  isActive
+    ? 'bg-brand-500/15 text-brand-200 ring-1 ring-brand-500/20'
+    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+}`;
 
 function Wrapper() {
-  const isTabletOrMobile = useMediaQuery({ query: '(max-width: 1224px)' });
   const { tracks, loading, error, refresh } = useLibrary();
-  const [show, setShow] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
-  const handleClose = () => setShow(false);
+  const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
+    isActive ? 'bg-brand-500/15 text-brand-200' : 'text-slate-400 hover:text-white'
+  }`;
 
   return (
     <MusicPlayerProvider>
-      <Navbar fixed="top" className="bg-dark border-0">
-        <Container fluid>
-          <Navbar.Brand className="text-white" as={Link} to="/">
-            <img src={logo} width={40} alt="" className="me-2" />Nostalgic Tunes
-          </Navbar.Brand>
-          <Navbar.Toggle aria-controls="main-navbar-nav" />
-          <Navbar.Collapse id="main-navbar-nav" className="justify-content-end">
-            <Nav className="ms-auto my-2 my-lg-0">
-              <Nav.Link className="text-white" onClick={() => setShow(true)}>
-                <FaUpload /> Upload
-              </Nav.Link>
-            </Nav>
-          </Navbar.Collapse>
-        </Container>
-      </Navbar>
-
-      <div className="nt-content">
-        {loading ? <LogoLoader /> : null}
-        {!loading && error ? (
-          <Container className="py-5">
-            <Alert variant="danger">
-              <Alert.Heading>Could not load your library</Alert.Heading>
-              <p>{error}</p>
-              <Button variant="outline-danger" onClick={() => refresh().catch(() => {})}>
-                Try again
+      <div className="min-h-screen bg-ink-950">
+        <header className="fixed inset-x-0 top-0 z-40 h-16 border-b border-white/5 bg-ink-950/85 backdrop-blur-xl">
+          <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6">
+            <Link to="/" className="group flex items-center gap-3">
+              <img src={logo} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-white/10 transition group-hover:ring-brand-400/50" />
+              <span className="text-sm font-semibold tracking-tight text-white sm:text-base">
+                Nostalgic <span className="text-brand-300">Tunes</span>
+              </span>
+            </Link>
+            <div className="flex items-center gap-3">
+              <span className="hidden items-center gap-2 rounded-full border border-white/5 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-400 sm:flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {tracks.length} song{tracks.length === 1 ? '' : 's'}
+              </span>
+              <Button size="sm" onClick={() => setUploadOpen(true)}>
+                <FaUpload size={14} />
+                <span className="hidden sm:inline">Upload</span>
               </Button>
-            </Alert>
-          </Container>
-        ) : null}
-        {!loading && !error ? (
-          <Container>
-            <Row>
-              <Col md={{ span: 3 }}>
-                <Card className="mb-3">
-                  <Card.Body>
-                    <Nav className={isTabletOrMobile ? '' : 'flex-column'}>
-                      <Nav.Link as={Link} to="/"><FaMusic /> All Songs</Nav.Link>
-                      <Nav.Link as={Link} to="/albums"><FaRecordVinyl /> Albums</Nav.Link>
-                      <Nav.Link as={Link} to="/artists"><FaUsers /> Artists</Nav.Link>
-                      <Nav.Link as={Link} to="/genres"><FaGuitar /> Genres</Nav.Link>
-                    </Nav>
-                  </Card.Body>
-                </Card>
-                <p className="text-secondary small text-center">{tracks.length} song{tracks.length === 1 ? '' : 's'} in your library</p>
-              </Col>
-              <Col md={{ span: 9 }}>
-                <div className="mb-3">
-                  <Outlet />
-                </div>
-              </Col>
-            </Row>
-          </Container>
-        ) : null}
-      </div>
+            </div>
+          </div>
+        </header>
 
-      <Modal show={show} onHide={handleClose} size="xl" scrollable>
-        <Modal.Header closeButton>
-          <Modal.Title>Upload MP3 or M4A Files</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <MusicUploader handleClose={handleClose} />
-        </Modal.Body>
-      </Modal>
+        <nav className="nt-scrollbar fixed inset-x-0 top-16 z-30 flex h-14 items-center gap-1 overflow-x-auto border-b border-white/5 bg-ink-950/95 px-3 backdrop-blur-xl lg:hidden">
+          {LINKS.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} className={mobileLinkClass}>
+              <Icon size={14} /> {label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="flex pt-16">
+          <aside className="nt-scrollbar sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-white/5 px-4 py-6 pb-36 lg:flex">
+            <p className="px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Library</p>
+            <nav className="flex flex-col gap-1">
+              {LINKS.map(({ to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} end={to === '/'} className={linkClass}>
+                  <Icon size={16} /> {label}
+                </NavLink>
+              ))}
+            </nav>
+            <Card className="mt-auto rounded-xl p-4">
+              <p className="text-xs font-medium text-slate-300">Your collection</p>
+              <p className="mt-1 text-2xl font-semibold text-white">{tracks.length}</p>
+              <p className="text-xs text-slate-500">
+                {tracks.length === 1 ? 'song' : 'songs'} stored in Vercel Blob
+              </p>
+            </Card>
+          </aside>
+
+          <main className="min-w-0 flex-1 px-4 pb-44 pt-[4.5rem] sm:px-6 lg:px-8 lg:pb-40 lg:pt-8">
+            <div className="mx-auto max-w-6xl">
+              {loading ? <LogoLoader /> : null}
+              {!loading && error ? (
+                <Card className="mx-auto max-w-lg p-6 text-center">
+                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-300">
+                    <FaMusic size={22} />
+                  </div>
+                  <h1 className="text-base font-semibold text-white">Could not load your library</h1>
+                  <p className="mt-2 text-sm text-slate-400">{error}</p>
+                  <Button className="mt-5" variant="outline" onClick={() => refresh().catch(() => {})}>
+                    Try again
+                  </Button>
+                </Card>
+              ) : null}
+              {!loading && !error ? <Outlet /> : null}
+            </div>
+          </main>
+        </div>
+
+        <Modal
+          open={uploadOpen}
+          onClose={() => setUploadOpen(false)}
+          title="Upload music"
+          size="xl"
+        >
+          <MusicUploader handleClose={() => setUploadOpen(false)} />
+        </Modal>
+      </div>
     </MusicPlayerProvider>
   );
 }

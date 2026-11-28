@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Offcanvas } from 'react-bootstrap';
 import {
   FaPause,
   FaPlay,
@@ -8,14 +7,16 @@ import {
   FaSpinner,
   FaStepBackward,
   FaStepForward,
+  FaTimes,
   FaVolumeMute,
   FaVolumeUp,
 } from 'react-icons/fa';
 import { MdOutlineShuffle, MdQueueMusic } from 'react-icons/md';
 import { useMusicPlayer } from 'src/context/music-player';
+import Drawer from 'src/components/ui/Drawer';
+import IconButton from 'src/components/ui/IconButton';
 import logo from 'src/assets/logo.png';
 import Queue from './queue';
-import './index.scss';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
@@ -53,18 +54,23 @@ const Player = () => {
   return (
     <>
       {error ? (
-        <div className="nt-player-error alert alert-danger py-2 mb-0" role="alert">
-          <span className="flex-grow-1">{error}</span>
-          <button type="button" className="btn-close btn-close-white btn-sm" aria-label="Dismiss error" onClick={clearError} />
+        <div className="fixed inset-x-3 bottom-28 z-[65] mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-rose-400/30 bg-rose-950/90 px-4 py-2.5 text-sm text-rose-100 shadow-xl backdrop-blur-xl">
+          <span className="flex-1">{error}</span>
+          <button type="button" aria-label="Dismiss error" onClick={clearError} className="opacity-70 hover:opacity-100">
+            <FaTimes size={15} />
+          </button>
         </div>
       ) : null}
 
-      <nav className="nt-player" aria-label="Music player">
-        <div className="nt-player__progress">
-          <span className="nt-player__time">{formatTime(currentTime)}</span>
+      <nav
+        aria-label="Music player"
+        className="fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-ink-900/90 shadow-[0_-12px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl"
+      >
+        <div className="flex items-center gap-3 px-4 pt-2 sm:px-6">
+          <span className="w-10 text-center text-[11px] tabular-nums text-slate-500">{formatTime(currentTime)}</span>
           <input
             type="range"
-            className="nt-range nt-player__seek"
+            className="nt-range min-w-0 flex-1"
             min="0"
             max={duration || 0}
             step="0.1"
@@ -75,101 +81,69 @@ const Player = () => {
             aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
             disabled={!duration}
           />
-          <span className="nt-player__time">{formatTime(duration)}</span>
+          <span className="w-10 text-center text-[11px] tabular-nums text-slate-500">{formatTime(duration)}</span>
         </div>
 
-        <div className="nt-player__body">
-          <div className="nt-player__track min-w-0">
-            <div className="nt-player__art">
-              <img src={currentTrack?.picture || logo} alt={currentTrack?.title || 'No artwork'} />
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10">
+              <img src={currentTrack?.picture || logo} alt="" className="h-full w-full object-cover" />
               {isBuffering && currentTrack ? (
-                <span className="nt-player__buffering" aria-label="Buffering">
-                  <FaSpinner className="fa-spin" />
+                <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
+                  <FaSpinner className="animate-spin" size={18} />
                 </span>
               ) : null}
             </div>
             <div className="min-w-0">
-              <div className="nt-player__title text-truncate">
+              <p className="truncate text-sm font-semibold text-white">
                 {currentTrack?.title || 'Nothing playing'}
-              </div>
-              <div className="nt-player__meta text-truncate">
+              </p>
+              <p className="truncate text-xs text-slate-400">
                 {currentTrack
                   ? [currentTrack.artist, currentTrack.album].filter(Boolean).join(' · ')
                   : 'Upload a song to start listening'}
-              </div>
+              </p>
             </div>
           </div>
 
-          <div className="nt-player__controls">
-            <button
-              type="button"
-              className={`nt-icon-button ${shuffle ? 'is-active' : ''}`}
-              onClick={toggleShuffle}
-              aria-label="Shuffle"
-              aria-pressed={shuffle}
-              aria-keyshortcuts="S"
-              title="Shuffle (S)"
-            >
+          <div className="flex items-center gap-1">
+            <IconButton label="Shuffle (S)" active={shuffle} onClick={toggleShuffle} aria-pressed={shuffle} aria-keyshortcuts="S">
               <MdOutlineShuffle size={20} />
-            </button>
+            </IconButton>
+            <IconButton label="Previous track (P)" onClick={previous} disabled={!playlist.length} aria-keyshortcuts="P">
+              <FaStepBackward size={17} />
+            </IconButton>
             <button
               type="button"
-              className="nt-icon-button"
-              onClick={previous}
-              disabled={!playlist.length}
-              aria-label="Previous track"
-              aria-keyshortcuts="P"
-              title="Previous (P)"
-            >
-              <FaStepBackward size={19} />
-            </button>
-            <button
-              type="button"
-              className="nt-player__play"
               onClick={togglePlay}
               disabled={!currentTrack}
               aria-label={isPlaying ? 'Pause' : 'Play'}
               aria-keyshortcuts="Space"
               title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-lg shadow-brand-500/30 transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40"
             >
-              {isPlaying ? <FaPause size={20} /> : <FaPlay size={20} />}
+              {isPlaying ? <FaPause size={18} /> : <FaPlay size={18} />}
             </button>
-            <button
-              type="button"
-              className="nt-icon-button"
-              onClick={next}
-              disabled={!playlist.length}
-              aria-label="Next track"
-              aria-keyshortcuts="N"
-              title="Next (N)"
-            >
-              <FaStepForward size={19} />
-            </button>
-            <button
-              type="button"
-              className={`nt-icon-button ${repeat !== 'off' ? 'is-active' : ''}`}
+            <IconButton label="Next track (N)" onClick={next} disabled={!playlist.length} aria-keyshortcuts="N">
+              <FaStepForward size={17} />
+            </IconButton>
+            <IconButton
+              label={`Repeat: ${repeat} (R)`}
+              active={repeat !== 'off'}
               onClick={cycleRepeat}
-              aria-label={`Repeat: ${repeat}`}
               title={`Repeat: ${repeat} (R)`}
             >
-              {repeat === 'one' ? <FaRedoAlt size={20} /> : <FaRedo size={20} />}
-            </button>
+              {repeat === 'one' ? <FaRedoAlt size={19} /> : <FaRedo size={19} />}
+            </IconButton>
           </div>
 
-          <div className="nt-player__extras">
-            <button
-              type="button"
-              className="nt-icon-button"
-              onClick={toggleMute}
-              aria-label={muted ? 'Unmute' : 'Mute'}
-              aria-keyshortcuts="M"
-              title={muted ? 'Unmute (M)' : 'Mute (M)'}
-            >
-              {muted || volume === 0 ? <FaVolumeMute size={19} /> : <FaVolumeUp size={19} />}
-            </button>
+          <div className="col-span-2 flex items-center justify-center gap-1 md:col-span-1 md:justify-end">
+            <IconButton label={muted ? 'Unmute (M)' : 'Mute (M)'} onClick={toggleMute} aria-keyshortcuts="M">
+              {muted || volume === 0 ? <FaVolumeMute size={18} /> : <FaVolumeUp size={18} />}
+            </IconButton>
             <input
               type="range"
-              className="nt-range nt-player__volume"
+              className="nt-range w-20"
               min="0"
               max="1"
               step="0.01"
@@ -179,7 +153,7 @@ const Player = () => {
               aria-label="Volume"
             />
             <select
-              className="nt-player__speed"
+              className="rounded-lg bg-white/5 px-2 py-1 text-xs text-slate-300 ring-1 ring-white/10 outline-none"
               value={rate}
               onChange={event => changeRate(Number(event.target.value))}
               aria-label="Playback speed"
@@ -189,27 +163,21 @@ const Player = () => {
                 <option key={speed} value={speed}>{speed}×</option>
               ))}
             </select>
-            <button
-              type="button"
-              className="nt-icon-button"
-              onClick={() => setQueueOpen(true)}
-              aria-label="Open queue"
-              title="Queue"
-            >
-              <MdQueueMusic size={22} />
-            </button>
+            <IconButton label="Open queue" onClick={() => setQueueOpen(true)} className="relative">
+              <MdQueueMusic size={21} />
+              {playlist.length ? (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 text-[9px] font-bold text-white">
+                  {playlist.length}
+                </span>
+              ) : null}
+            </IconButton>
           </div>
         </div>
       </nav>
 
-      <Offcanvas show={queueOpen} onHide={() => setQueueOpen(false)} placement="end" backdrop={false}>
-        <Offcanvas.Header closeButton>
-          <Offcanvas.Title>Queue</Offcanvas.Title>
-        </Offcanvas.Header>
-        <Offcanvas.Body>
-          <Queue onClose={() => setQueueOpen(false)} />
-        </Offcanvas.Body>
-      </Offcanvas>
+      <Drawer open={queueOpen} onClose={() => setQueueOpen(false)} title="Play queue">
+        <Queue />
+      </Drawer>
     </>
   );
 };
