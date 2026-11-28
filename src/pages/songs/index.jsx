@@ -51,14 +51,14 @@ function MusicList() {
   return (
     <Card className="p-4 sm:p-6">
       <div className="mb-5 flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500/10 text-brand-300 ring-1 ring-brand-500/20">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-800 text-brand-300 ring-1 ring-ink-700">
           <FaMusic size={18} />
         </div>
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold text-white">{heading}</h1>
           <p className="text-xs text-slate-500">Sorted by title</p>
         </div>
-        <span className="ml-auto rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-slate-300 ring-1 ring-white/10">
+        <span className="ml-auto rounded-full bg-ink-800 px-3 py-1 text-xs font-medium text-slate-300 ring-1 ring-ink-700">
           {musics.length} song{musics.length === 1 ? '' : 's'}
         </span>
       </div>

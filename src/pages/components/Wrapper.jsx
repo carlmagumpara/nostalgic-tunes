@@ -25,8 +25,8 @@ const LINKS = [
 
 const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
   isActive
-    ? 'bg-brand-500/15 text-brand-200 ring-1 ring-brand-500/20'
-    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+    ? 'bg-ink-800 text-white'
+    : 'text-slate-400 hover:bg-ink-900 hover:text-white'
 }`;
 
 function Wrapper() {
@@ -34,23 +34,23 @@ function Wrapper() {
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-    isActive ? 'bg-brand-500/15 text-brand-200' : 'text-slate-400 hover:text-white'
+    isActive ? 'bg-ink-800 text-white' : 'text-slate-400 hover:text-white'
   }`;
 
   return (
     <MusicPlayerProvider>
       <div className="min-h-screen bg-ink-950">
-        <header className="fixed inset-x-0 top-0 z-40 h-16 border-b border-white/5 bg-ink-950/85 backdrop-blur-xl">
+        <header className="fixed inset-x-0 top-0 z-40 h-16 border-b border-ink-800 bg-ink-950">
           <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6">
             <Link to="/" className="group flex items-center gap-3">
-              <img src={logo} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-white/10 transition group-hover:ring-brand-400/50" />
+              <img src={logo} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-ink-700 transition group-hover:ring-slate-300" />
               <span className="text-sm font-semibold tracking-tight text-white sm:text-base">
                 Nostalgic <span className="text-brand-300">Tunes</span>
               </span>
             </Link>
             <div className="flex items-center gap-3">
-              <span className="hidden items-center gap-2 rounded-full border border-white/5 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-400 sm:flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span className="hidden items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 sm:flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
                 {tracks.length} song{tracks.length === 1 ? '' : 's'}
               </span>
               <Button size="sm" onClick={() => setUploadOpen(true)}>
@@ -61,7 +61,7 @@ function Wrapper() {
           </div>
         </header>
 
-        <nav className="nt-scrollbar fixed inset-x-0 top-16 z-30 flex h-14 items-center gap-1 overflow-x-auto border-b border-white/5 bg-ink-950/95 px-3 backdrop-blur-xl lg:hidden">
+        <nav className="nt-scrollbar fixed inset-x-0 top-16 z-30 flex h-14 items-center gap-1 overflow-x-auto border-b border-ink-800 bg-ink-950 px-3 lg:hidden">
           {LINKS.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === '/'} className={mobileLinkClass}>
               <Icon size={14} /> {label}
@@ -70,7 +70,7 @@ function Wrapper() {
         </nav>
 
         <div className="flex pt-16">
-          <aside className="nt-scrollbar sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-white/5 px-4 py-6 pb-36 lg:flex">
+          <aside className="nt-scrollbar sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-ink-800 px-4 py-6 pb-36 lg:flex">
             <p className="px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Library</p>
             <nav className="flex flex-col gap-1">
               {LINKS.map(({ to, label, icon: Icon }) => (
@@ -93,7 +93,7 @@ function Wrapper() {
               {loading ? <LogoLoader /> : null}
               {!loading && error ? (
                 <Card className="mx-auto max-w-lg p-6 text-center">
-                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-300">
+                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-800 text-slate-300">
                     <FaMusic size={22} />
                   </div>
                   <h1 className="text-base font-semibold text-white">Could not load your library</h1>

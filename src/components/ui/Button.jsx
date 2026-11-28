@@ -1,11 +1,11 @@
 import Spinner from './Spinner';
 
 const VARIANTS = {
-  primary: 'bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-lg shadow-brand-500/25 hover:brightness-110',
-  secondary: 'bg-ink-700 text-slate-200 ring-1 ring-white/10 hover:bg-ink-600',
-  outline: 'bg-transparent text-slate-200 ring-1 ring-white/15 hover:bg-white/5',
-  ghost: 'bg-transparent text-slate-400 hover:bg-white/5 hover:text-white',
-  danger: 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30 hover:bg-rose-500/25',
+  primary: 'bg-white text-black hover:bg-brand-300',
+  secondary: 'bg-ink-700 text-slate-100 hover:bg-ink-600',
+  outline: 'bg-transparent text-slate-200 ring-1 ring-ink-600 hover:bg-ink-800',
+  ghost: 'bg-transparent text-slate-400 hover:bg-ink-800 hover:text-white',
+  danger: 'bg-ink-700 text-slate-100 ring-1 ring-ink-600 hover:bg-ink-600',
 };
 
 const SIZES = {

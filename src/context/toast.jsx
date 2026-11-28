@@ -6,18 +6,18 @@ const Context = createContext();
 const TONES = {
   success: {
     icon: FaCheckCircle,
-    className: 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200',
-    iconClassName: 'text-emerald-300',
+    className: 'border-ink-700 bg-ink-900 text-slate-100',
+    iconClassName: 'text-slate-300',
   },
   error: {
     icon: FaExclamationCircle,
-    className: 'border-rose-400/25 bg-rose-500/10 text-rose-200',
-    iconClassName: 'text-rose-300',
+    className: 'border-ink-700 bg-ink-900 text-slate-100',
+    iconClassName: 'text-slate-300',
   },
   info: {
     icon: FaInfoCircle,
-    className: 'border-brand-400/25 bg-brand-500/10 text-brand-100',
-    iconClassName: 'text-brand-300',
+    className: 'border-ink-700 bg-ink-900 text-slate-100',
+    iconClassName: 'text-slate-300',
   },
 };
 
@@ -60,7 +60,7 @@ export const ToastProvider = ({ children }) => {
             <div
               key={toast.id}
               role="status"
-              className={`nt-animate-up pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-xl shadow-black/30 backdrop-blur-xl ${tone.className}`}
+              className={`nt-animate-up pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${tone.className}`}
             >
               <Icon className={`mt-0.5 shrink-0 ${tone.iconClassName}`} size={17} />
               <span className="flex-1 leading-snug">{toast.message}</span>

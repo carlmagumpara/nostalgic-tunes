@@ -69,7 +69,7 @@ function Playlist({ data = [], onIndexChanged = null, onRemove = null }) {
         </div>
         <DragOverlay>
           {activeItem ? (
-            <div className="rounded-xl bg-ink-800 shadow-2xl shadow-black/50">
+            <div className="rounded-xl bg-ink-800">
               <MusicItem item={activeItem} fromPlaylist />
             </div>
           ) : null}

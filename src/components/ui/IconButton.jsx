@@ -7,10 +7,10 @@ const IconButton = ({
   ...props
 }) => {
   const tone = danger
-    ? 'text-rose-300 hover:bg-rose-500/15 hover:text-rose-200'
+    ? 'text-slate-300 hover:bg-ink-700 hover:text-white'
     : active
-      ? 'bg-brand-500/15 text-brand-300'
-      : 'text-slate-400 hover:bg-white/10 hover:text-white';
+      ? 'bg-ink-700 text-white'
+      : 'text-slate-400 hover:bg-ink-800 hover:text-white';
 
   return (
     <button

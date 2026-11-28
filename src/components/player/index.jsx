@@ -54,7 +54,7 @@ const Player = () => {
   return (
     <>
       {error ? (
-        <div className="fixed inset-x-3 bottom-28 z-[65] mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-rose-400/30 bg-rose-950/90 px-4 py-2.5 text-sm text-rose-100 shadow-xl backdrop-blur-xl">
+        <div className="fixed inset-x-3 bottom-28 z-[65] mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-2.5 text-sm text-slate-100">
           <span className="flex-1">{error}</span>
           <button type="button" aria-label="Dismiss error" onClick={clearError} className="opacity-70 hover:opacity-100">
             <FaTimes size={15} />
@@ -64,7 +64,7 @@ const Player = () => {
 
       <nav
         aria-label="Music player"
-        className="fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-ink-900/90 shadow-[0_-12px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-[60] border-t border-ink-700 bg-ink-950"
       >
         <div className="flex items-center gap-3 px-4 pt-2 sm:px-6">
           <span className="w-10 text-center text-[11px] tabular-nums text-slate-500">{formatTime(currentTime)}</span>
@@ -86,10 +86,10 @@ const Player = () => {
 
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10">
+            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-ink-800 ring-1 ring-ink-700">
               <img src={currentTrack?.artUrl || currentTrack?.picture || logo} alt="" className="h-full w-full object-cover" />
               {isBuffering && currentTrack ? (
-                <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
+                <span className="absolute inset-0 flex items-center justify-center bg-black text-white">
                   <FaSpinner className="animate-spin" size={18} />
                 </span>
               ) : null}
@@ -120,7 +120,7 @@ const Player = () => {
               aria-label={isPlaying ? 'Pause' : 'Play'}
               aria-keyshortcuts="Space"
               title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-lg shadow-brand-500/30 transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black transition hover:bg-brand-300 disabled:pointer-events-none disabled:opacity-40"
             >
               {isPlaying ? <FaPause size={18} /> : <FaPlay size={18} />}
             </button>
@@ -153,7 +153,7 @@ const Player = () => {
               aria-label="Volume"
             />
             <select
-              className="rounded-lg bg-white/5 px-2 py-1 text-xs text-slate-300 ring-1 ring-white/10 outline-none"
+              className="rounded-lg bg-ink-800 px-2 py-1 text-xs text-slate-300 ring-1 ring-ink-700 outline-none"
               value={rate}
               onChange={event => changeRate(Number(event.target.value))}
               aria-label="Playback speed"
@@ -166,7 +166,7 @@ const Player = () => {
             <IconButton label="Open queue" onClick={() => setQueueOpen(true)} className="relative">
               <MdQueueMusic size={21} />
               {playlist.length ? (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 text-[9px] font-bold text-white">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-200 px-1 text-[9px] font-bold text-black">
                   {playlist.length}
                 </span>
               ) : null}

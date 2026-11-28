@@ -50,27 +50,27 @@ function MusicItem({ index = null, item, onSelect, fromPlaylist = false, onRemov
       {...listeners}
       className={`flex cursor-grab items-center justify-between gap-3 rounded-xl border px-2.5 py-2.5 transition duration-150 active:cursor-grabbing ${
         isCurrent
-          ? 'border-brand-500/30 bg-brand-500/10'
-          : 'border-transparent hover:border-white/5 hover:bg-white/5'
+          ? 'border-ink-600 bg-ink-800'
+          : 'border-transparent hover:border-ink-800 hover:bg-ink-900'
       }`}
     >
       <div className="flex min-w-0 items-center gap-3">
         <img
-          className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
+          className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-ink-700"
           src={item.artUrl || item.picture}
           alt=""
           onError={event => { event.currentTarget.style.visibility = 'hidden'; }}
         />
         <div className="min-w-0">
-          <p className={`truncate text-sm font-medium ${isCurrent ? 'text-brand-200' : 'text-slate-100'}`}>
+          <p className={`truncate text-sm font-medium ${isCurrent ? 'text-white' : 'text-slate-100'}`}>
             {item.title}
           </p>
           <p {...pauseInteraction} className="truncate text-xs text-slate-400">
-            <Link className="transition hover:text-brand-300" to={`/search/artist/${encodeURIComponent(item.artist || '')}`}>
+            <Link className="transition hover:text-white" to={`/search/artist/${encodeURIComponent(item.artist || '')}`}>
               {item.artist || 'Unknown Artist'}
             </Link>
             {' · '}
-            <Link className="transition hover:text-brand-300" to={`/search/album/${encodeURIComponent(item.album || '')}`}>
+            <Link className="transition hover:text-white" to={`/search/album/${encodeURIComponent(item.album || '')}`}>
               {item.album || 'Unknown Album'}
             </Link>
             {item.duration ? ` · ${formatTime(item.duration)}` : ''}
@@ -93,7 +93,7 @@ function MusicItem({ index = null, item, onSelect, fromPlaylist = false, onRemov
           label={isCurrent && isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
           {...pauseInteraction}
           onClick={action}
-          className="bg-white/5 text-slate-200 hover:bg-brand-500/20 hover:text-brand-200"
+          className="bg-ink-800 text-slate-200 hover:bg-white hover:text-black"
         >
           {isCurrent && isPlaying ? <FaPause size={17} /> : <FaPlay size={17} />}
         </IconButton>

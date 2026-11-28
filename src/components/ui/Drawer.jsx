@@ -20,7 +20,7 @@ const Drawer = ({ open, onClose, title, children }) => {
   return createPortal(
     <div className="fixed inset-0 z-[70]">
       <div
-        className="nt-animate-fade absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="nt-animate-fade absolute inset-0 bg-black"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -28,9 +28,9 @@ const Drawer = ({ open, onClose, title, children }) => {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="nt-animate-in absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-ink-900 shadow-2xl shadow-black/60"
+        className="nt-animate-in absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-ink-700 bg-ink-900"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-white/5 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-ink-700 px-5 py-4">
           <h2 className="text-base font-semibold text-white">{title}</h2>
           <IconButton label="Close queue" onClick={onClose}>
             <FaTimes size={18} />

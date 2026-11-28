@@ -214,8 +214,8 @@ function MusicUploader({ handleClose }) {
             {...getRootProps()}
             className={`cursor-pointer rounded-2xl border-2 border-dashed px-6 py-12 text-center transition duration-150 ${
               isDragActive
-                ? 'border-brand-400 bg-brand-500/10'
-                : 'border-white/15 bg-ink-850/40 hover:border-brand-400/50 hover:bg-brand-500/5'
+                ? 'border-slate-300 bg-ink-850'
+                : 'border-ink-600 bg-ink-900 hover:border-slate-400 hover:bg-ink-850'
             }`}
           >
             <input {...getInputProps()} />
@@ -226,7 +226,7 @@ function MusicUploader({ handleClose }) {
               </div>
             ) : (
               <>
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500/10 text-brand-300 ring-1 ring-brand-500/20">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink-800 text-brand-300 ring-1 ring-ink-700">
                   <FaCloudUploadAlt size={26} />
                 </div>
                 <p className="text-sm font-semibold text-white">
@@ -235,11 +235,11 @@ function MusicUploader({ handleClose }) {
                 <p className="mt-1 text-xs text-slate-400">or click to browse your device</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {['MP3', 'M4A', 'MP4', 'WAV', 'AAC', 'OGG'].map(type => (
-                    <span key={type} className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-white/10">
+                    <span key={type} className="rounded-full bg-ink-800 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-ink-700">
                       {type}
                     </span>
                   ))}
-                  <span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-white/10">
+                  <span className="rounded-full bg-ink-800 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-ink-700">
                     up to 100 MB
                   </span>
                 </div>
@@ -254,19 +254,19 @@ function MusicUploader({ handleClose }) {
           {staged.map(item => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-ink-850/60 p-2.5"
+              className="flex items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-900 p-2.5"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <img className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-white/10" src={item.preview} alt="" />
+                <img className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-ink-700" src={item.preview} alt="" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-slate-100">{item.title}</p>
                   <p className="truncate text-xs text-slate-400">
                     {item.artist} · {item.album} · {formatBytes(item.file.size)}
                   </p>
                   {uploading ? (
-                    <div className="mt-2 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="mt-2 h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-ink-700">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-brand-400 to-accent-400 transition-all duration-200"
+                        className="h-full rounded-full bg-white transition-all duration-200"
                         style={{ width: `${progress[item.id] || 0}%` }}
                         role="progressbar"
                         aria-label={`Uploading ${item.title}`}
