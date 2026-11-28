@@ -218,7 +218,8 @@ const handleUploadRequest = async ({ body, request, token }) => {
     onBeforeGenerateToken: async () => ({
       allowedContentTypes: [contentType],
       maximumSizeInBytes: size,
-      addRandomSuffix: false,
+      // Retries and repeated uploads must never collide on a fixed pathname.
+      addRandomSuffix: true,
       callbackUrl: callbackUrlFor(request),
       tokenPayload: payload.clientPayload,
     }),
@@ -249,16 +250,19 @@ const createTracks = async (body, token, access) => {
   }));
 
   const existing = await readManifest(token, access);
-  const ids = new Set(existing.map(track => track.id));
-  const unique = tracks.filter(track => {
-    if (ids.has(track.id)) return false;
-    ids.add(track.id);
-    return true;
-  });
+  const incomingIds = new Set(tracks.map(track => track.id));
+  const superseded = existing.filter(track => incomingIds.has(track.id));
+  const remaining = existing.filter(track => !incomingIds.has(track.id));
 
-  await writeManifest([...existing, ...unique], token, access);
+  // Upsert so a retried upload replaces its previous metadata instead of
+  // silently succeeding with an empty result.
+  await writeManifest([...remaining, ...tracks], token, access);
 
-  return ok({ tracks: unique });
+  if (superseded.length) {
+    await Promise.all(superseded.map(track => deleteBlobs(track, token).catch(() => {})));
+  }
+
+  return ok({ tracks });
 };
 
 const removeTrack = async (id, token, access) => {

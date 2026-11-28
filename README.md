@@ -69,7 +69,7 @@ The same handlers power local development and production:
 | `POST /api/tracks` | Appends uploaded track metadata to the manifest |
 | `DELETE /api/tracks?id=<id>` | Deletes the audio and cover blobs and removes the metadata entry |
 
-Uploads go directly from the browser to Vercel Blob using a client token, so large MP3s are not limited by Function request body size, and progress can be reported accurately.
+Uploads go directly from the browser to Vercel Blob using a client token, so large MP3s are not limited by Function request body size, and progress can be reported accurately. Blob assigns a unique suffix to every upload, so retries never collide; saving metadata upserts by track id and removes superseded blobs.
 
 The app has no built-in user accounts. If you deploy it publicly and want to restrict access, enable **Vercel Authentication** (or Deployment Protection) on the project.
 
