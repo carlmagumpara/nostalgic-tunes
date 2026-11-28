@@ -55,7 +55,7 @@ function GroupList({ field, heading, showArtwork = true }) {
                 {showArtwork ? (
                   <img
                     className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
-                    src={items[0]?.picture}
+                    src={items[0]?.artUrl || items[0]?.picture}
                     alt=""
                   />
                 ) : (

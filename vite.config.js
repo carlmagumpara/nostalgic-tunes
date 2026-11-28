@@ -8,6 +8,9 @@ import { blobApiDevServer } from './server/vite-plugin.js';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
+  // Server-side config shared by the dev API middleware and client config route.
+  if (env.BLOB_ACCESS) process.env.BLOB_ACCESS = env.BLOB_ACCESS;
+
   return {
     plugins: [
       react(),

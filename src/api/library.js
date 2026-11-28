@@ -17,6 +17,8 @@ const request = async (path, options = {}) => {
   return data;
 };
 
+export const getConfig = () => request('/api/config');
+
 export const getTracks = () => request('/api/tracks');
 
 export const createTracks = tracks =>
@@ -34,12 +36,12 @@ export const deleteTrack = id =>
  * Direct-to-Blob upload. The read/write token stays on the server; the
  * browser only receives a short-lived client token from /api/upload.
  */
-export const uploadAsset = async (pathname, file, onProgress) => {
+export const uploadAsset = async (pathname, file, onProgress, access = 'private') => {
   // Loaded only when an upload starts to keep the player's initial bundle small.
   const { upload } = await import('@vercel/blob/client');
 
   return upload(pathname, file, {
-    access: 'public',
+    access,
     handleUploadUrl: '/api/upload',
     clientPayload: JSON.stringify({
       contentType: file.type,

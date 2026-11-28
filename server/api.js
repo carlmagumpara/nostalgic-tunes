@@ -2,7 +2,7 @@ import { del, get, put } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
 
 /**
- * Shared API implementation used by both the Vercel Function (api/blob.js)
+ * Shared API implementation used by the Vercel Functions (api/*.js)
  * and the Vite development middleware (server/vite-plugin.js).
  *
  * The read/write token is only ever read on the server. Nothing in the client
@@ -45,8 +45,12 @@ const TRACK_FIELDS = [
   'duration',
   'picture',
   'picturePath',
+  'artUrl',
   'fileUrl',
   'audioPath',
+  'streamUrl',
+  'remoteFileUrl',
+  'remotePictureUrl',
   'fileName',
   'fileSize',
   'mimeType',
@@ -55,7 +59,7 @@ const TRACK_FIELDS = [
 ];
 
 const ok = data => ({ status: 200, data });
-const fail = (status, error) => ({ status, data: { error } });
+const fail = (status, error, headers = {}) => ({ status, data: { error }, headers });
 
 class ApiError extends Error {
   constructor(message, status = 400) {
@@ -64,9 +68,18 @@ class ApiError extends Error {
   }
 }
 
+/** Public stores serve direct URLs; private stores must be streamed by us. */
+const getBlobAccess = () => {
+  const configured = (process.env.BLOB_ACCESS || '').toLowerCase();
+  return configured === 'public' ? 'public' : 'private';
+};
+
+const streamUrlFor = pathname =>
+  pathname ? `/api/stream?path=${encodeURIComponent(pathname)}` : undefined;
+
 const pathnameFromUrl = (url = '') => {
   try {
-    return decodeURIComponent(new URL(url).pathname).replace(/^\//, '');
+    return decodeURIComponent(new URL(url, 'http://localhost').pathname).replace(/^\//, '');
   } catch {
     return null;
   }
@@ -84,9 +97,16 @@ const sanitizeTrack = (track = {}) => {
   return clean;
 };
 
-const readManifest = async token => {
+/** Adds proxy URLs so metadata from older uploads also works with private stores. */
+const withStreamUrls = track => sanitizeTrack({
+  ...track,
+  streamUrl: track.streamUrl || streamUrlFor(track.audioPath || pathnameFromUrl(track.fileUrl)),
+  artUrl: track.artUrl || streamUrlFor(track.picturePath || pathnameFromUrl(track.picture)),
+});
+
+const readManifest = async (token, access) => {
   const result = await get(MANIFEST_PATH, {
-    access: 'public',
+    access,
     token,
     useCache: false,
   });
@@ -97,18 +117,18 @@ const readManifest = async token => {
 
   try {
     const parsed = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed.map(sanitizeTrack) : [];
+    return Array.isArray(parsed) ? parsed.map(withStreamUrls) : [];
   } catch {
     return [];
   }
 };
 
-const writeManifest = (tracks, token) =>
+const writeManifest = (tracks, token, access) =>
   put(
     MANIFEST_PATH,
     JSON.stringify(tracks.map(sanitizeTrack)),
     {
-      access: 'public',
+      access,
       token,
       contentType: 'application/json',
       allowOverwrite: true,
@@ -118,8 +138,8 @@ const writeManifest = (tracks, token) =>
 
 const deleteBlobs = (track, token) => {
   const urls = [
-    track.audioPath || pathnameFromUrl(track.fileUrl),
-    track.picturePath || pathnameFromUrl(track.picture),
+    track.audioPath || pathnameFromUrl(track.remoteFileUrl || track.fileUrl),
+    track.picturePath || pathnameFromUrl(track.remotePictureUrl || track.picture),
   ].filter(Boolean);
 
   if (!urls.length) return Promise.resolve();
@@ -167,13 +187,11 @@ const validateUpload = (pathname, clientPayload) => {
     throw new ApiError('File size is invalid or too large');
   }
 
-  return { contentType, size, maxSize };
+  return { contentType, size };
 };
 
 const handleUploadRequest = async ({ body, request, token }) => {
   // Vercel Blob sends a signed webhook after a client upload finishes.
-  // The callback verifies the signature itself; we do not need to persist
-  // anything there because metadata is written by POST /api/tracks.
   if (body?.type === 'blob.upload-completed') {
     return handleUpload({
       body,
@@ -204,13 +222,11 @@ const handleUploadRequest = async ({ body, request, token }) => {
       callbackUrl: callbackUrlFor(request),
       tokenPayload: payload.clientPayload,
     }),
-    onUploadCompleted: async () => {
-      // Metadata is written by POST /api/tracks once the uploads finish.
-    },
+    onUploadCompleted: async () => {},
   });
 };
 
-const createTracks = async (body, token) => {
+const createTracks = async (body, token, access) => {
   const incoming = Array.isArray(body?.tracks) ? body.tracks : null;
 
   if (!incoming?.length) {
@@ -224,15 +240,15 @@ const createTracks = async (body, token) => {
   }
 
   const now = Date.now();
-  const tracks = incoming.map(track =>
-    sanitizeTrack({
-      ...track,
-      created_at: track.created_at ?? now,
-      updated_at: now,
-    })
-  );
+  const tracks = incoming.map(track => withStreamUrls({
+    ...track,
+    remoteFileUrl: track.remoteFileUrl || track.fileUrl,
+    remotePictureUrl: track.remotePictureUrl || track.picture,
+    created_at: track.created_at ?? now,
+    updated_at: now,
+  }));
 
-  const existing = await readManifest(token);
+  const existing = await readManifest(token, access);
   const ids = new Set(existing.map(track => track.id));
   const unique = tracks.filter(track => {
     if (ids.has(track.id)) return false;
@@ -240,13 +256,13 @@ const createTracks = async (body, token) => {
     return true;
   });
 
-  await writeManifest([...existing, ...unique], token);
+  await writeManifest([...existing, ...unique], token, access);
 
   return ok({ tracks: unique });
 };
 
-const removeTrack = async (id, token) => {
-  const tracks = await readManifest(token);
+const removeTrack = async (id, token, access) => {
+  const tracks = await readManifest(token, access);
   const track = tracks.find(item => item.id === id);
 
   if (!track) return fail(404, 'Track not found');
@@ -254,10 +270,102 @@ const removeTrack = async (id, token) => {
   await deleteBlobs(track, token);
   await writeManifest(
     tracks.filter(item => item.id !== id),
-    token
+    token,
+    access
   );
 
   return ok({ ok: true });
+};
+
+/** Slices a ReadableStream so audio <audio> elements can seek via Range requests. */
+const sliceStream = (stream, start, end) => {
+  const reader = stream.getReader();
+  let position = 0;
+
+  return new ReadableStream({
+    async pull(controller) {
+      while (position <= end) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const from = Math.max(start - position, 0);
+        const to = Math.min(end - position + 1, value.length);
+        if (to > from) controller.enqueue(value.subarray(from, to));
+
+        position += value.length;
+      }
+
+      controller.close();
+      reader.releaseLock();
+    },
+    cancel(reason) {
+      reader.cancel(reason);
+      reader.releaseLock();
+    },
+  });
+};
+
+const streamBlob = async ({ query, request, token, access }) => {
+  const pathname = query.get('path');
+
+  if (!pathname || (pathname.startsWith('..') || pathname.includes('\0'))) {
+    return fail(400, 'A valid blob path is required');
+  }
+
+  const result = await get(pathname, { access, token });
+
+  if (!result || result.statusCode !== 200) {
+    return fail(404, 'File not found');
+  }
+
+  // Public blobs can be served directly by Blob's CDN (supports Range natively).
+  if (access === 'public' && result.blob?.url) {
+    return {
+      status: 302,
+      headers: { Location: result.blob.url, 'Cache-Control': 'no-store' },
+    };
+  }
+
+  const size = result.blob?.size || 0;
+  const rangeHeader = request?.headers?.get('range');
+  let start = 0;
+  let end = size - 1;
+
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+
+    if (!match) {
+      return fail(416, 'Invalid Range header', { 'Content-Range': `bytes */${size}` });
+    }
+
+    if (match[1]) {
+      start = Number(match[1]);
+      if (match[2]) end = Math.min(Number(match[2]), size - 1);
+    } else if (match[2]) {
+      start = Math.max(0, size - Number(match[2]));
+    }
+
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
+      return fail(416, 'Range not satisfiable', { 'Content-Range': `bytes */${size}` });
+    }
+  }
+
+  const headers = {
+    'Content-Type': result.blob?.contentType || 'application/octet-stream',
+    'Content-Length': String(end - start + 1),
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+  };
+
+  if (rangeHeader) {
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+  }
+
+  return {
+    status: rangeHeader ? 206 : 200,
+    headers,
+    stream: sliceStream(result.stream, start, end),
+  };
 };
 
 /**
@@ -265,22 +373,30 @@ const removeTrack = async (id, token) => {
  * @param {string} options.method      HTTP method
  * @param {string} options.url         Full request path, e.g. /api/tracks
  * @param {object} options.body        Parsed JSON body (or null)
- * @param {Request} options.request    Web Request, used by handleUpload
+ * @param {Request} options.request    Web Request, used by handleUpload and Range
  * @param {string} options.token       BLOB_READ_WRITE_TOKEN value
  */
 export const handleApiRequest = async ({ method = 'GET', url = '/', body = null, request, token }) => {
-  if (!token) {
-    return fail(500, 'BLOB_READ_WRITE_TOKEN is not configured on the server');
-  }
-
   let pathname = url;
+  let query = new URL(url, 'http://localhost').searchParams;
 
   try {
-    pathname = new URL(url, 'http://localhost').pathname;
+    const parsed = new URL(url, 'http://localhost');
+    pathname = parsed.pathname;
+    query = parsed.searchParams;
   } catch {
     // Keep the raw path when a relative URL cannot be parsed.
   }
 
+  if (pathname === '/api/config' && method === 'GET') {
+    return ok({ access: getBlobAccess() });
+  }
+
+  if (!token) {
+    return fail(500, 'BLOB_READ_WRITE_TOKEN is not configured on the server');
+  }
+
+  const access = getBlobAccess();
   const match = pathname.match(/^\/api\/tracks\/([^/]+)\/?$/);
 
   try {
@@ -289,17 +405,21 @@ export const handleApiRequest = async ({ method = 'GET', url = '/', body = null,
     }
 
     if (pathname === '/api/tracks' && method === 'GET') {
-      return ok({ tracks: await readManifest(token) });
+      return ok({ tracks: await readManifest(token, access) });
     }
 
     if (pathname === '/api/tracks' && method === 'POST') {
-      return await createTracks(body, token);
+      return await createTracks(body, token, access);
     }
 
     if (method === 'DELETE' && (match || pathname === '/api/tracks')) {
-      const id = match ? decodeURIComponent(match[1]) : new URL(url, 'http://localhost').searchParams.get('id');
+      const id = match ? decodeURIComponent(match[1]) : query.get('id');
       if (!id) return fail(400, 'A track id is required');
-      return await removeTrack(id, token);
+      return await removeTrack(id, token, access);
+    }
+
+    if (pathname === '/api/stream' && method === 'GET') {
+      return await streamBlob({ query, request, token, access });
     }
 
     return fail(404, 'Not found');

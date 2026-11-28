@@ -57,7 +57,7 @@ function MusicItem({ index = null, item, onSelect, fromPlaylist = false, onRemov
       <div className="flex min-w-0 items-center gap-3">
         <img
           className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
-          src={item.picture}
+          src={item.artUrl || item.picture}
           alt=""
           onError={event => { event.currentTarget.style.visibility = 'hidden'; }}
         />

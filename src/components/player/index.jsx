@@ -87,7 +87,7 @@ const Player = () => {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10">
-              <img src={currentTrack?.picture || logo} alt="" className="h-full w-full object-cover" />
+              <img src={currentTrack?.artUrl || currentTrack?.picture || logo} alt="" className="h-full w-full object-cover" />
               {isBuffering && currentTrack ? (
                 <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
                   <FaSpinner className="animate-spin" size={18} />

@@ -29,15 +29,21 @@ cp .env.example .env.local
 ## Vercel Blob setup
 
 1. In the [Vercel dashboard](https://vercel.com/dashboard), open your project (or create one from this repository).
-2. Go to **Storage → Create Database → Blob**, create a store with **public** access and connect it to the project.
+2. Go to **Storage → Create Database → Blob**, create a Blob store and connect it to the project. **Private access is the default and is supported**; public stores work too.
 3. Vercel adds `BLOB_READ_WRITE_TOKEN` to the project's environment variables automatically.
 4. For local development, copy that value into `.env.local`:
 
    ```env
    BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
+   # Only needed if your store is public:
+   # BLOB_ACCESS=public
    ```
 
    You can also run `npx vercel env pull .env.local` while the project is linked.
+
+The app reads `/api/config` on startup to learn the store's access mode (`private` by default). Private uploads are streamed back through `/api/stream` with HTTP Range support so seeking works; public stores redirect to the Blob CDN.
+
+> If you see a CORS error mentioning `vercel.com/api/blob`, the store's access mode does not match the configured mode. Set `BLOB_ACCESS` accordingly and redeploy. Private is the default; set `BLOB_ACCESS=public` only for a public store.
 
 The token is only read by server code (`server/vercel-adapter.js` and `server/vite-plugin.js`). Never prefix it with `VITE_` and never commit `.env.local`.
 
@@ -56,7 +62,9 @@ The same handlers power local development and production:
 
 | Route | Purpose |
 | --- | --- |
+| `GET /api/config` | Returns the configured store access mode (`private` or `public`) |
 | `POST /api/upload` | Issues short-lived client upload tokens via `handleUpload`; validates path, MIME type and size |
+| `GET /api/stream?path=…` | Streams audio/artwork from a private store with Range support; redirects for public stores |
 | `GET /api/tracks` | Reads the track manifest from Blob |
 | `POST /api/tracks` | Appends uploaded track metadata to the manifest |
 | `DELETE /api/tracks?id=<id>` | Deletes the audio and cover blobs and removes the metadata entry |
@@ -82,8 +90,8 @@ Shortcuts are ignored while typing in form fields.
 ## Deployment
 
 1. Push the repository to GitHub/GitLab and import it into Vercel, or run `npx vercel` in the project directory.
-2. Set `BLOB_READ_WRITE_TOKEN` for **Production** (and Preview if needed) in **Project Settings → Environment Variables**.
-3. `vercel.json` uses `npm run build`, serves `dist/` and rewrites client routes to `index.html`. `/api/tracks` and `/api/upload` are served by the functions in `api/`.
+2. Set `BLOB_READ_WRITE_TOKEN` for **Production** (and Preview if needed) in **Project Settings → Environment Variables**. Add `BLOB_ACCESS=public` only if your store is public.
+3. `vercel.json` uses `npm run build`, serves `dist/` and rewrites client routes to `index.html`. `/api/tracks`, `/api/upload`, `/api/config` and `/api/stream` are served by the functions in `api/`.
 4. Deploy with `npx vercel --prod` or through Git integration.
 
 > GitHub Pages hosts static files only, so it cannot run the server-side Blob API routes. If you use GitHub Pages, point the client API at a separately deployed instance of the API; Vercel is the recommended deployment target.

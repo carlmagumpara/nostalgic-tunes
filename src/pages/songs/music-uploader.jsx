@@ -69,7 +69,7 @@ const coverFromFile = async (tags, id) => {
 };
 
 function MusicUploader({ handleClose }) {
-  const { addTracks } = useLibrary();
+  const { addTracks, blobAccess } = useLibrary();
   const toast = useToast();
 
   const [staged, setStaged] = useState([]);
@@ -157,13 +157,15 @@ function MusicUploader({ handleClose }) {
         const cover = await uploadAsset(
           `covers/${item.coverFile.name}`,
           item.coverFile,
-          percentage => setProgress(previous => ({ ...previous, [item.id]: Math.round(percentage / 2) }))
+          percentage => setProgress(previous => ({ ...previous, [item.id]: Math.round(percentage / 2) })),
+          blobAccess
         );
 
         const audio = await uploadAsset(
           `musics/${item.id}.${extensionForMimeType(item.file.type)}`,
           item.file,
-          percentage => setProgress(previous => ({ ...previous, [item.id]: 50 + Math.round(percentage / 2) }))
+          percentage => setProgress(previous => ({ ...previous, [item.id]: 50 + Math.round(percentage / 2) })),
+          blobAccess
         );
 
         const now = Date.now();

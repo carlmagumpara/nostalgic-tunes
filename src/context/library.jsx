@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { createTracks, deleteTrack, getTracks } from 'src/api/library';
+import { createTracks, deleteTrack, getConfig, getTracks } from 'src/api/library';
 
 const Context = createContext();
 
@@ -7,6 +7,17 @@ export const LibraryProvider = ({ children }) => {
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [blobAccess, setBlobAccess] = useState('private');
+
+  useEffect(() => {
+    getConfig()
+      .then(data => {
+        if (data.access === 'public' || data.access === 'private') {
+          setBlobAccess(data.access);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -38,7 +49,7 @@ export const LibraryProvider = ({ children }) => {
   }, []);
 
   return (
-    <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack }}>
+    <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack, blobAccess }}>
       {children}
     </Context.Provider>
   );

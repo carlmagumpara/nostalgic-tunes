@@ -14,6 +14,17 @@ const tokenRequest = {
   token: 'test-token',
 };
 
+test('reports the configured store access mode without a token', async () => {
+  const result = await handleApiRequest({
+    method: 'GET',
+    url: '/api/config',
+    token: '',
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.data.access, 'private');
+});
+
 test('requires a Blob token on the server', async () => {
   const result = await handleApiRequest({
     method: 'GET',
@@ -54,6 +65,17 @@ test('rejects unsupported upload content types', async () => {
 
   assert.equal(result.status, 400);
   assert.match(result.data.error, /Unsupported file type/);
+});
+
+test('rejects invalid stream paths', async () => {
+  const result = await handleApiRequest({
+    method: 'GET',
+    url: '/api/stream',
+    request: new Request('http://localhost:5173/api/stream'),
+    token: 'test-token',
+  });
+
+  assert.equal(result.status, 400);
 });
 
 test('rejects empty track manifests', async () => {

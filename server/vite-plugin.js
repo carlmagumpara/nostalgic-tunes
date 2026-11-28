@@ -1,7 +1,8 @@
+import { Readable } from 'node:stream';
 import { handleApiRequest } from './api.js';
 
 /**
- * Runs the same API handlers as the production Vercel Function during
+ * Runs the same API handlers as the production Vercel Functions during
  * `npm run dev`, so no second server is needed for local development.
  */
 export const blobApiDevServer = ({ token } = {}) => ({
@@ -54,10 +55,26 @@ export const blobApiDevServer = ({ token } = {}) => ({
           token: token || process.env.BLOB_READ_WRITE_TOKEN,
         });
 
+        const headers = result.headers || {};
         res.statusCode = result.status;
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store');
-        res.end(JSON.stringify(result.data));
+
+        Object.entries(headers).forEach(([name, value]) => {
+          res.setHeader(name, value);
+        });
+
+        if (result.stream) {
+          Readable.fromWeb(result.stream).pipe(res);
+          return;
+        }
+
+        if (!headers['Content-Type'] && !headers['content-type']) {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        }
+        if (!headers['Cache-Control'] && !headers['cache-control']) {
+          res.setHeader('Cache-Control', 'no-store');
+        }
+
+        res.end(result.data ? JSON.stringify(result.data) : '');
       } catch (error) {
         res.statusCode = 500;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');

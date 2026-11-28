@@ -107,13 +107,15 @@ export const MusicPlayerProvider = ({ children }) => {
     setIsBuffering(Boolean(currentTrack));
     lastSavedSecond.current = -1;
 
-    if (!currentTrack?.fileUrl) {
+    const source = currentTrack?.streamUrl || currentTrack?.fileUrl;
+
+    if (!source) {
       audio.removeAttribute('src');
       audio.load();
       return;
     }
 
-    audio.src = currentTrack.fileUrl;
+    audio.src = source;
     audio.load();
 
     if (shouldPlayRef.current) playPromise(audio);
@@ -292,7 +294,9 @@ export const MusicPlayerProvider = ({ children }) => {
       title: currentTrack?.title || 'Nostalgic Tunes',
       artist: currentTrack?.artist || '',
       album: currentTrack?.album || '',
-      artwork: currentTrack?.picture ? [{ src: currentTrack.picture }] : [],
+      artwork: currentTrack?.picture
+        ? [{ src: currentTrack.artUrl || currentTrack.picture }]
+        : [],
     });
 
     const handlers = {
