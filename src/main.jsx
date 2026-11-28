@@ -7,6 +7,12 @@ import { ToastProvider } from 'src/context/toast';
 import { ConfirmProvider } from 'src/shared/confirm';
 import 'src/index.css';
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
 const root = createRoot(document.getElementById('root'));
 
 root.render(

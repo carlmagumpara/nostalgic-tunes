@@ -1,7 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createTracks, deleteTrack, getConfig, getTracks } from 'src/api/library';
+import { preloadMediaFiles, uncacheMediaFiles } from 'src/utils/media-cache';
 
 const Context = createContext();
+
+const mediaUrls = track => [
+  track?.streamUrl || track?.fileUrl,
+  track?.artUrl || track?.picture,
+].filter(Boolean);
 
 export const LibraryProvider = ({ children }) => {
   const [tracks, setTracks] = useState([]);
@@ -37,16 +43,43 @@ export const LibraryProvider = ({ children }) => {
     refresh().catch(() => {});
   }, [refresh]);
 
+  // Warm the media cache after the library is loaded so playback and cover
+  // art (including the tab favicon) don't have to hit the network later.
+  useEffect(() => {
+    if (loading || !tracks.length) return undefined;
+
+    const urls = tracks.flatMap(mediaUrls);
+    const timer = setTimeout(() => {
+      preloadMediaFiles(urls).catch(() => {});
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [tracks, loading]);
+
   const addTracks = useCallback(async items => {
     const data = await createTracks(items);
-    setTracks(previous => [...previous, ...(data.tracks || [])]);
-    return data.tracks || [];
-  }, []);
+    const incoming = data.tracks || [];
+    const incomingIds = new Set(incoming.map(track => track.id));
+    const replaced = tracks.filter(track => incomingIds.has(track.id));
+
+    setTracks(previous => [
+      ...previous.filter(track => !incomingIds.has(track.id)),
+      ...incoming,
+    ]);
+
+    if (replaced.length) {
+      uncacheMediaFiles(replaced.flatMap(mediaUrls)).catch(() => {});
+    }
+
+    return incoming;
+  }, [tracks]);
 
   const removeTrack = useCallback(async id => {
+    const track = tracks.find(item => item.id === id);
     await deleteTrack(id);
-    setTracks(previous => previous.filter(track => track.id !== id));
-  }, []);
+    setTracks(previous => previous.filter(item => item.id !== id));
+    if (track) uncacheMediaFiles(mediaUrls(track)).catch(() => {});
+  }, [tracks]);
 
   return (
     <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack, blobAccess }}>
