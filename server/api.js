@@ -190,7 +190,7 @@ const validateUpload = (pathname, clientPayload) => {
     throw new ApiError('File size is invalid or too large');
   }
 
-  return { contentType, size };
+  return { contentType, size, isAudio };
 };
 
 const handleUploadRequest = async ({ body, request, token }) => {
