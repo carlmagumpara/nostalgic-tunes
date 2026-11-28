@@ -5,6 +5,14 @@ import Player from 'src/components/player';
 
 const Context = createContext();
 
+const APP_TITLE = 'Nostalgic Tunes';
+
+const titleFor = (track, isPlaying) => {
+  if (!track) return APP_TITLE;
+  const label = [track.title, track.artist].filter(Boolean).join(' - ') || APP_TITLE;
+  return isPlaying ? `♪ ${label}` : label;
+};
+
 const readStored = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
@@ -387,11 +395,31 @@ export const MusicPlayerProvider = ({ children }) => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Show what is playing in the browser tab.
   useEffect(() => {
-    document.title = currentTrack
-      ? `${currentTrack.title} - ${currentTrack.artist || 'Nostalgic Tunes'}`
-      : 'Nostalgic Tunes';
-  }, [currentTrack]);
+    document.title = titleFor(currentTrack, isPlaying);
+  }, [currentTrack, isPlaying]);
+
+  // Use the current track's cover art as the favicon. Replacing the link
+  // element (instead of only changing href) makes browsers refresh the icon
+  // reliably; the originals are put back when the track changes or clears.
+  useEffect(() => {
+    const artwork = currentTrack?.artUrl || currentTrack?.picture;
+    if (!artwork) return undefined;
+
+    const originals = Array.from(document.querySelectorAll('link[rel="icon"]'));
+    originals.forEach(icon => icon.remove());
+
+    const icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.href = artwork;
+    document.head.appendChild(icon);
+
+    return () => {
+      icon.remove();
+      originals.forEach(original => document.head.appendChild(original));
+    };
+  }, [currentTrack?.artUrl, currentTrack?.picture]);
 
   const value = useMemo(() => ({
     audioRef,
