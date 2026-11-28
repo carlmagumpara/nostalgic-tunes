@@ -10,13 +10,16 @@ import Button from 'src/components/ui/Button';
 import IconButton from 'src/components/ui/IconButton';
 import Spinner from 'src/components/ui/Spinner';
 import logo from 'src/assets/logo.png';
-import { extensionForImageType, extensionForMimeType, formatBytes } from 'src/utils/audio';
+import { audioExtension, extensionForImageType, formatBytes } from 'src/utils/audio';
 
 const ACCEPT = {
   'audio/mpeg': ['.mp3'],
   'audio/mp3': ['.mp3'],
-  'audio/x-m4a': ['.m4a'],
-  'audio/mp4': ['.m4a'],
+  'audio/x-m4a': ['.m4a', '.mp4'],
+  'audio/mp4': ['.m4a', '.mp4'],
+  'audio/x-mp4': ['.m4a', '.mp4'],
+  // Some browsers report .mp4 files (including audio-only ones) as video/mp4.
+  'video/mp4': ['.mp4'],
   'audio/wav': ['.wav'],
   'audio/x-wav': ['.wav'],
   'audio/aac': ['.aac'],
@@ -162,7 +165,7 @@ function MusicUploader({ handleClose }) {
         );
 
         const audio = await uploadAsset(
-          `musics/${item.id}.${extensionForMimeType(item.file.type)}`,
+          `musics/${item.id}.${audioExtension(item.file)}`,
           item.file,
           percentage => setProgress(previous => ({ ...previous, [item.id]: 50 + Math.round(percentage / 2) })),
           blobAccess
@@ -231,7 +234,7 @@ function MusicUploader({ handleClose }) {
                 </p>
                 <p className="mt-1 text-xs text-slate-400">or click to browse your device</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {['MP3', 'M4A', 'WAV', 'AAC', 'OGG'].map(type => (
+                  {['MP3', 'M4A', 'MP4', 'WAV', 'AAC', 'OGG'].map(type => (
                     <span key={type} className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-white/10">
                       {type}
                     </span>

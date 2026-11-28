@@ -18,6 +18,9 @@ const AUDIO_TYPES = new Set([
   'audio/mp3',
   'audio/x-m4a',
   'audio/mp4',
+  'audio/x-mp4',
+  // Browsers commonly report .mp4 files as video/mp4, even audio-only ones.
+  'video/mp4',
   'audio/wav',
   'audio/x-wav',
   'audio/aac',

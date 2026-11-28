@@ -4,7 +4,7 @@ A responsive music library and MP3 player built with **React, Vite, Tailwind CSS
 
 ## Features
 
-- Upload MP3, M4A, WAV, AAC or OGG files with drag & drop, ID3 metadata extraction, artwork detection and per-file upload progress
+- Upload MP3, M4A, MP4, WAV, AAC or OGG files with drag & drop, ID3 metadata extraction, artwork detection and per-file upload progress
 - Store tracks in Vercel Blob; track metadata (title, artist, album, genre, filename, URL, size, MIME type, upload date) lives in a JSON manifest in the same store
 - Browse the library and filter by artist, album or genre
 - Custom player with play/pause, previous/next, seek, volume/mute, playback speed, shuffle, three repeat modes, queue reordering, media-session controls and keyboard shortcuts

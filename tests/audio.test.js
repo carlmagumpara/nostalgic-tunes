@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  audioExtension,
   extensionForImageType,
   extensionForMimeType,
   formatBytes,
@@ -21,6 +22,13 @@ test('formats file sizes', () => {
 test('maps MIME types to extensions', () => {
   assert.equal(extensionForMimeType('audio/mpeg'), 'mp3');
   assert.equal(extensionForMimeType('audio/x-m4a'), 'm4a');
+  assert.equal(extensionForMimeType('video/mp4'), 'mp4');
   assert.equal(extensionForImageType('image/webp'), 'webp');
   assert.equal(extensionForImageType('unknown'), 'png');
+});
+
+test('keeps supported filename extensions for MP4 and M4A uploads', () => {
+  assert.equal(audioExtension({ name: 'song.m4a', type: 'audio/mp4' }), 'm4a');
+  assert.equal(audioExtension({ name: 'song.mp4', type: 'video/mp4' }), 'mp4');
+  assert.equal(audioExtension({ name: 'song', type: 'audio/x-m4a' }), 'm4a');
 });
