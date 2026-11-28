@@ -212,14 +212,20 @@ const handleUploadRequest = async ({ body, request, token }) => {
     throw new ApiError('Invalid upload request');
   }
 
-  const { contentType, size } = validateUpload(pathname, payload.clientPayload);
+  const { size, isAudio } = validateUpload(pathname, payload.clientPayload);
 
   return handleUpload({
     body,
     request,
     token,
     onBeforeGenerateToken: async () => ({
-      allowedContentTypes: [contentType],
+      // Vercel Blob derives the upload's content type from the pathname
+      // extension (e.g. `.m4a` -> `audio/mp4`), which often differs from the
+      // browser-reported file.type we validated (e.g. `audio/x-m4a`). Tokens
+      // scoped to just the reported type then fail with "Content type
+      // mismatch". Allow every supported type for this pathname prefix so the
+      // extension-derived type and the reported type can never conflict.
+      allowedContentTypes: [...(isAudio ? AUDIO_TYPES : IMAGE_TYPES)],
       maximumSizeInBytes: size,
       // Retries and repeated uploads must never collide on a fixed pathname.
       addRandomSuffix: true,
