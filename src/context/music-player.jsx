@@ -178,11 +178,16 @@ export const MusicPlayerProvider = ({ children }) => {
     setCurrentIndex(next);
   }, [playlist]);
 
-  const next = useCallback(() => {
+  const next = useCallback((options = {}) => {
     if (!playlist.length) return;
 
     const audio = audioRef.current;
-    shouldPlayRef.current = Boolean(audio && !audio.paused);
+    // Manual skips keep the current play/pause state, but auto-advance at the
+    // end of a track must keep playing even though the audio is now paused.
+    const autoplay = options?.autoplay;
+    shouldPlayRef.current = typeof autoplay === 'boolean'
+      ? autoplay
+      : Boolean(audio && !audio.paused);
 
     let index;
 
@@ -199,8 +204,18 @@ export const MusicPlayerProvider = ({ children }) => {
       return;
     }
 
+    // A single-track queue (or repeat-all wrapping back to the same track)
+    // does not change state, so the source-loading effect would never run.
+    if (index === currentIndex) {
+      if (audio && shouldPlayRef.current) {
+        audio.currentTime = 0;
+        playPromise(audio);
+      }
+      return;
+    }
+
     setCurrentIndex(index);
-  }, [playlist, shuffle, currentIndex, repeat]);
+  }, [playlist, shuffle, currentIndex, repeat, playPromise]);
 
   const previous = useCallback(() => {
     if (!playlist.length) return;
@@ -270,8 +285,7 @@ export const MusicPlayerProvider = ({ children }) => {
       return;
     }
 
-    shouldPlayRef.current = true;
-    next();
+    next({ autoplay: true });
   }, [repeat, next, playPromise]);
 
   const handleError = useCallback(() => {
