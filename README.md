@@ -8,7 +8,7 @@ A responsive music library and MP3 player built with **React, Vite, Tailwind CSS
 - Store tracks in Vercel Blob; track metadata (title, artist, album, genre, filename, URL, size, MIME type, upload date) lives in a JSON manifest in the same store
 - Browse the library and filter by artist, album or genre
 - Custom player with play/pause, previous/next, seek, volume/mute, playback speed, shuffle, three repeat modes, queue reordering, media-session controls and keyboard shortcuts
-- Playback state (queue, position, track, volume, speed, shuffle and repeat) is persisted locally and restored on reload
+- Playback state (queue, track, volume, speed, shuffle and repeat) is persisted locally and restored on reload; a playing track always starts from the beginning
 - Graceful empty, buffering and error states
 
 ## Requirements

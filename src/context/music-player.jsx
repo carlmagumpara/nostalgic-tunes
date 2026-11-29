@@ -29,8 +29,6 @@ export const MusicPlayerProvider = ({ children }) => {
   const audioRef = useRef(null);
   const shouldPlayRef = useRef(false);
   const actionsRef = useRef({});
-  const lastSavedSecond = useRef(-1);
-  const progressRef = useRef(readStored('nt-progress', {}) || {});
 
   const [playlist, setPlaylist] = useState(() => {
     const stored = readStored('nt-queue', []);
@@ -113,7 +111,6 @@ export const MusicPlayerProvider = ({ children }) => {
     setCurrentTime(0);
     setDuration(0);
     setIsBuffering(Boolean(currentTrack));
-    lastSavedSecond.current = -1;
 
     const source = currentTrack?.streamUrl || currentTrack?.fileUrl;
 
@@ -159,6 +156,11 @@ export const MusicPlayerProvider = ({ children }) => {
     if (!audio || !currentTrack) return;
 
     if (audio.paused) {
+      // Resume after a pause where we left off, but restart a finished track.
+      if (audio.ended) {
+        audio.currentTime = 0;
+        setCurrentTime(0);
+      }
       shouldPlayRef.current = true;
       playPromise(audio);
     } else {
@@ -175,8 +177,21 @@ export const MusicPlayerProvider = ({ children }) => {
 
     const next = clamp(index, 0, list.length - 1);
     shouldPlayRef.current = true;
+
+    // Selecting the track that is already loaded does not re-run the
+    // source-loading effect, so rewind and play it explicitly.
+    if (list[next] === currentTrack) {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.currentTime = 0;
+        setCurrentTime(0);
+        playPromise(audio);
+      }
+      return;
+    }
+
     setCurrentIndex(next);
-  }, [playlist]);
+  }, [playlist, currentTrack, playPromise]);
 
   const next = useCallback((options = {}) => {
     if (!playlist.length) return;
@@ -209,6 +224,7 @@ export const MusicPlayerProvider = ({ children }) => {
     if (index === currentIndex) {
       if (audio && shouldPlayRef.current) {
         audio.currentTime = 0;
+        setCurrentTime(0);
         playPromise(audio);
       }
       return;
@@ -250,31 +266,12 @@ export const MusicPlayerProvider = ({ children }) => {
   }, []);
 
   const handleLoadedMetadata = useCallback(event => {
-    const audio = event.target;
-    setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
-
-    const saved = progressRef.current[currentTrack?.id];
-    if (saved && saved < audio.duration - 1) {
-      audio.currentTime = saved;
-      setCurrentTime(saved);
-    }
-  }, [currentTrack?.id]);
+    setDuration(Number.isFinite(event.target.duration) ? event.target.duration : 0);
+  }, []);
 
   const handleTimeUpdate = useCallback(event => {
-    const now = event.target.currentTime;
-    setCurrentTime(now);
-
-    const second = Math.floor(now);
-    if (second === lastSavedSecond.current) return;
-
-    lastSavedSecond.current = second;
-    const id = playlist[currentIndex]?.id;
-
-    if (id) {
-      progressRef.current = { ...progressRef.current, [id]: now };
-      localStorage.setItem('nt-progress', JSON.stringify(progressRef.current));
-    }
-  }, [playlist, currentIndex]);
+    setCurrentTime(event.target.currentTime);
+  }, []);
 
   const handleEnded = useCallback(() => {
     const audio = audioRef.current;
