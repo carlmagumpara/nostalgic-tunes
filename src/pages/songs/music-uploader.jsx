@@ -72,7 +72,7 @@ const coverFromFile = async (tags, id) => {
 };
 
 function MusicUploader({ handleClose }) {
-  const { addTracks, blobAccess } = useLibrary();
+  const { addTracks, blobAccess, ownerKey } = useLibrary();
   const toast = useToast();
 
   const [staged, setStaged] = useState([]);
@@ -149,6 +149,11 @@ function MusicUploader({ handleClose }) {
   const saveToList = async () => {
     if (!staged.length || uploading) return;
 
+    if (!ownerKey) {
+      toast?.error('Your session expired. Please sign in again.');
+      return;
+    }
+
     setUploading(true);
 
     try {
@@ -158,14 +163,14 @@ function MusicUploader({ handleClose }) {
         setProgress(previous => ({ ...previous, [item.id]: 1 }));
 
         const cover = await uploadAsset(
-          `covers/${item.coverFile.name}`,
+          `covers/${ownerKey}/${item.coverFile.name}`,
           item.coverFile,
           percentage => setProgress(previous => ({ ...previous, [item.id]: Math.round(percentage / 2) })),
           blobAccess
         );
 
         const audio = await uploadAsset(
-          `musics/${item.id}.${audioExtension(item.file)}`,
+          `musics/${ownerKey}/${item.id}.${audioExtension(item.file)}`,
           item.file,
           percentage => setProgress(previous => ({ ...previous, [item.id]: 50 + Math.round(percentage / 2) })),
           blobAccess

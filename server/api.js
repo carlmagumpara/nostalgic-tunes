@@ -1,12 +1,20 @@
 import { del, get, put } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
+import { ApiError } from './errors.js';
+import {
+  clearSessionCookie,
+  createSession,
+  getSession,
+  sessionCookie,
+  verifyAuth0Token,
+} from './auth.js';
 
 /**
  * Shared API implementation used by the Vercel Functions (api/*.js)
  * and the Vite development middleware (server/vite-plugin.js).
  *
  * The read/write token is only ever read on the server. Nothing in the client
- * bundle has access to it.
+ * bundle has access to it. Every data route is scoped to the signed-in user.
  */
 
 const MANIFEST_PATH = 'library/tracks.json';
@@ -59,17 +67,18 @@ const TRACK_FIELDS = [
   'mimeType',
   'created_at',
   'updated_at',
+  'owner',
+  'ownerKey',
 ];
 
-const ok = data => ({ status: 200, data });
+const ok = (data, headers = {}) => ({ status: 200, data, headers });
 const fail = (status, error, headers = {}) => ({ status, data: { error }, headers });
 
-class ApiError extends Error {
-  constructor(message, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
+/** Tracks uploaded before Auth0 existed can be assigned to one account. */
+const legacyOwnerSub = () => process.env.LEGACY_OWNER_SUB || '';
+
+const hasAccessToTrack = (track, session) =>
+  track.owner === session.sub || (!track.owner && legacyOwnerSub() === session.sub);
 
 /** Public stores serve direct URLs; private stores must be streamed by us. */
 const getBlobAccess = () => {
@@ -161,12 +170,14 @@ const callbackUrlFor = request => {
   }
 };
 
-const validateUpload = (pathname, clientPayload) => {
-  const isAudio = pathname.startsWith(AUDIO_PREFIX);
-  const isCover = pathname.startsWith(COVER_PREFIX);
+const validateUpload = (pathname, clientPayload, session) => {
+  const audioPrefix = `${AUDIO_PREFIX}${session.ownerKey}/`;
+  const coverPrefix = `${COVER_PREFIX}${session.ownerKey}/`;
+  const isAudio = pathname.startsWith(audioPrefix);
+  const isCover = pathname.startsWith(coverPrefix);
 
   if (!isAudio && !isCover) {
-    throw new ApiError('Uploads must be stored under musics/ or covers/');
+    throw new ApiError('Uploads must be stored in your own musics/ or covers/ folder');
   }
 
   let payload = {};
@@ -193,7 +204,7 @@ const validateUpload = (pathname, clientPayload) => {
   return { contentType, size, isAudio };
 };
 
-const handleUploadRequest = async ({ body, request, token }) => {
+const handleUploadRequest = async ({ body, request, token, session }) => {
   // Vercel Blob sends a signed webhook after a client upload finishes.
   if (body?.type === 'blob.upload-completed') {
     return handleUpload({
@@ -212,7 +223,9 @@ const handleUploadRequest = async ({ body, request, token }) => {
     throw new ApiError('Invalid upload request');
   }
 
-  const { size, isAudio } = validateUpload(pathname, payload.clientPayload);
+  if (!session) throw new ApiError('Sign in to upload files', 401);
+
+  const { size, isAudio } = validateUpload(pathname, payload.clientPayload, session);
 
   return handleUpload({
     body,
@@ -236,22 +249,38 @@ const handleUploadRequest = async ({ body, request, token }) => {
   });
 };
 
-const createTracks = async (body, token, access) => {
+const createTracks = async (body, token, access, session) => {
   const incoming = Array.isArray(body?.tracks) ? body.tracks : null;
 
   if (!incoming?.length) {
     return fail(400, 'No tracks were provided');
   }
 
+  const audioPrefix = `${AUDIO_PREFIX}${session.ownerKey}/`;
+  const coverPrefix = `${COVER_PREFIX}${session.ownerKey}/`;
+
   for (const track of incoming) {
     if (!track?.fileUrl || !track?.title || !track?.id) {
       return fail(400, 'Each track needs an id, title and fileUrl');
+    }
+
+    const audioPath = track.audioPath || pathnameFromUrl(track.fileUrl);
+    const coverPath = track.picturePath || pathnameFromUrl(track.picture);
+
+    if (!audioPath?.startsWith(audioPrefix)) {
+      return fail(403, 'This audio file is not in your library');
+    }
+
+    if (coverPath && !coverPath.startsWith(coverPrefix)) {
+      return fail(403, 'This cover image is not in your library');
     }
   }
 
   const now = Date.now();
   const tracks = incoming.map(track => withStreamUrls({
     ...track,
+    owner: session.sub,
+    ownerKey: session.ownerKey,
     remoteFileUrl: track.remoteFileUrl || track.fileUrl,
     remotePictureUrl: track.remotePictureUrl || track.picture,
     created_at: track.created_at ?? now,
@@ -260,6 +289,14 @@ const createTracks = async (body, token, access) => {
 
   const existing = await readManifest(token, access);
   const incomingIds = new Set(tracks.map(track => track.id));
+
+  // A track id can never move between users: delete any existing entry with
+  // the same id that does not belong to the current account.
+  const foreign = existing.filter(
+    track => incomingIds.has(track.id) && !hasAccessToTrack(track, session)
+  );
+  if (foreign.length) return fail(403, 'One of these tracks belongs to another user');
+
   const superseded = existing.filter(track => incomingIds.has(track.id));
   const remaining = existing.filter(track => !incomingIds.has(track.id));
 
@@ -274,11 +311,12 @@ const createTracks = async (body, token, access) => {
   return ok({ tracks });
 };
 
-const removeTrack = async (id, token, access) => {
+const removeTrack = async (id, token, access, session) => {
   const tracks = await readManifest(token, access);
   const track = tracks.find(item => item.id === id);
 
   if (!track) return fail(404, 'Track not found');
+  if (!hasAccessToTrack(track, session)) return fail(403, 'You do not have access to this track');
 
   await deleteBlobs(track, token);
   await writeManifest(
@@ -318,11 +356,32 @@ const sliceStream = (stream, start, end) => {
   });
 };
 
-const streamBlob = async ({ query, request, token, access }) => {
+const ownedPaths = track => [
+  track.audioPath,
+  pathnameFromUrl(track.remoteFileUrl || track.fileUrl),
+  track.picturePath,
+  pathnameFromUrl(track.remotePictureUrl || track.picture),
+].filter(Boolean);
+
+const streamBlob = async ({ query, request, token, access, session }) => {
   const pathname = query.get('path');
 
   if (!pathname || (pathname.startsWith('..') || pathname.includes('\0'))) {
     return fail(400, 'A valid blob path is required');
+  }
+
+  // Paths are namespaced by the signed-in user's owner key.
+  const allowedPrefixes = [
+    `${AUDIO_PREFIX}${session.ownerKey}/`,
+    `${COVER_PREFIX}${session.ownerKey}/`,
+  ];
+  if (!allowedPrefixes.some(prefix => pathname.startsWith(prefix))) {
+    return fail(403, 'You do not have access to this file');
+  }
+
+  const tracks = await readManifest(token, access);
+  if (!tracks.some(track => hasAccessToTrack(track, session) && ownedPaths(track).includes(pathname))) {
+    return fail(403, 'You do not have access to this file');
   }
 
   const result = await get(pathname, { access, token });
@@ -381,6 +440,41 @@ const streamBlob = async ({ query, request, token, access }) => {
   };
 };
 
+const sessionUser = session => ({
+  sub: session.sub,
+  ownerKey: session.ownerKey,
+  name: session.name || '',
+  email: session.email || '',
+});
+
+const handleSession = async ({ method, body, request }) => {
+  if (method === 'POST') {
+    const claims = await verifyAuth0Token(body?.token);
+    const { token, payload, maxAge } = await createSession(claims);
+
+    return {
+      status: 200,
+      data: { user: sessionUser(payload) },
+      headers: { 'Set-Cookie': sessionCookie(token, request, maxAge) },
+    };
+  }
+
+  if (method === 'GET') {
+    const session = await getSession(request);
+    return ok({ user: sessionUser(session) });
+  }
+
+  if (method === 'DELETE') {
+    return {
+      status: 204,
+      data: null,
+      headers: { 'Set-Cookie': clearSessionCookie(request) },
+    };
+  }
+
+  return fail(404, 'Not found');
+};
+
 /**
  * @param {object} options
  * @param {string} options.method      HTTP method
@@ -401,38 +495,48 @@ export const handleApiRequest = async ({ method = 'GET', url = '/', body = null,
     // Keep the raw path when a relative URL cannot be parsed.
   }
 
-  if (pathname === '/api/config' && method === 'GET') {
-    return ok({ access: getBlobAccess() });
-  }
-
-  if (!token) {
-    return fail(500, 'BLOB_READ_WRITE_TOKEN is not configured on the server');
-  }
-
-  const access = getBlobAccess();
-  const match = pathname.match(/^\/api\/tracks\/([^/]+)\/?$/);
-
   try {
+    if (pathname === '/api/config' && method === 'GET') {
+      return ok({ access: getBlobAccess() });
+    }
+
+    if (pathname === '/api/session') {
+      return await handleSession({ method, body, request });
+    }
+
+    if (!token) {
+      return fail(500, 'BLOB_READ_WRITE_TOKEN is not configured on the server');
+    }
+
+    const access = getBlobAccess();
+    const match = pathname.match(/^\/api\/tracks\/([^/]+)\/?$/);
+
+    // Blob signs the upload-completed callback, so it needs no user session.
+    const isBlobCallback =
+      pathname === '/api/upload' && method === 'POST' && body?.type === 'blob.upload-completed';
+    const session = isBlobCallback ? null : await getSession(request);
+
     if (pathname === '/api/upload' && method === 'POST') {
-      return ok(await handleUploadRequest({ body, request, token }));
+      return ok(await handleUploadRequest({ body, request, token, session }));
     }
 
     if (pathname === '/api/tracks' && method === 'GET') {
-      return ok({ tracks: await readManifest(token, access) });
+      const tracks = await readManifest(token, access);
+      return ok({ tracks: tracks.filter(track => hasAccessToTrack(track, session)) });
     }
 
     if (pathname === '/api/tracks' && method === 'POST') {
-      return await createTracks(body, token, access);
+      return await createTracks(body, token, access, session);
     }
 
     if (method === 'DELETE' && (match || pathname === '/api/tracks')) {
       const id = match ? decodeURIComponent(match[1]) : query.get('id');
       if (!id) return fail(400, 'A track id is required');
-      return await removeTrack(id, token, access);
+      return await removeTrack(id, token, access, session);
     }
 
     if (pathname === '/api/stream' && method === 'GET') {
-      return await streamBlob({ query, request, token, access });
+      return await streamBlob({ query, request, token, access, session });
     }
 
     return fail(404, 'Not found');

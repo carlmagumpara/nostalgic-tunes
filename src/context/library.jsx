@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createTracks, deleteTrack, getConfig, getTracks } from 'src/api/library';
+import { useAuth } from 'src/context/auth';
 import { preloadMediaFiles, uncacheMediaFiles } from 'src/utils/media-cache';
 
 const Context = createContext();
@@ -14,6 +15,8 @@ export const LibraryProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [blobAccess, setBlobAccess] = useState('private');
+  const { session } = useAuth();
+  const ownerKey = session?.user?.ownerKey;
 
   useEffect(() => {
     getConfig()
@@ -40,8 +43,9 @@ export const LibraryProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    if (!ownerKey) return;
     refresh().catch(() => {});
-  }, [refresh]);
+  }, [refresh, ownerKey]);
 
   // Warm the media cache after the library is loaded so playback and cover
   // art (including the tab favicon) don't have to hit the network later.
@@ -82,7 +86,7 @@ export const LibraryProvider = ({ children }) => {
   }, [tracks]);
 
   return (
-    <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack, blobAccess }}>
+    <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack, blobAccess, ownerKey }}>
       {children}
     </Context.Provider>
   );
