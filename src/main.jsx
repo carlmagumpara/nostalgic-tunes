@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from 'src/App';
-import { LibraryProvider } from 'src/context/library';
+import { AuthProvider } from 'src/context/auth';
 import { ToastProvider } from 'src/context/toast';
 import { ConfirmProvider } from 'src/shared/confirm';
 import 'src/index.css';
@@ -17,14 +17,14 @@ const root = createRoot(document.getElementById('root'));
 
 root.render(
   <StrictMode>
-    <LibraryProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <AuthProvider>
         <ToastProvider>
           <ConfirmProvider>
             <App />
           </ConfirmProvider>
         </ToastProvider>
-      </BrowserRouter>
-    </LibraryProvider>
+      </AuthProvider>
+    </BrowserRouter>
   </StrictMode>
 );

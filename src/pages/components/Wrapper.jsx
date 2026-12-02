@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useAuth0 } from '@auth0/auth0-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   FaGuitar,
   FaMusic,
   FaRecordVinyl,
+  FaSignOutAlt,
   FaUpload,
   FaUsers,
 } from 'react-icons/fa';
@@ -31,6 +33,7 @@ const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-
 
 function Wrapper() {
   const { tracks, loading, error, refresh } = useLibrary();
+  const { user, logout } = useAuth0();
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
@@ -56,6 +59,23 @@ function Wrapper() {
               <Button size="sm" onClick={() => setUploadOpen(true)}>
                 <FaUpload size={14} />
                 <span className="hidden sm:inline">Upload</span>
+              </Button>
+              {user ? (
+                <span
+                  className="hidden max-w-[10rem] truncate rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 md:inline"
+                  title={user.email || user.name || ''}
+                >
+                  {user.name || user.email || user.nickname || 'Signed in'}
+                </span>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}
+                title="Sign out"
+              >
+                <FaSignOutAlt size={14} />
+                <span className="hidden sm:inline">Sign out</span>
               </Button>
             </div>
           </div>
