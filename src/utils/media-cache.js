@@ -60,9 +60,3 @@ export const uncacheMediaFiles = async (urls = []) => {
   await Promise.all([...new Set(urls.map(cacheKey).filter(Boolean))]
     .map(url => cache.delete(url)));
 };
-
-/** Drops every cached track, e.g. when another user signs in on this device. */
-export const clearMediaCache = async () => {
-  if (!('caches' in window)) return;
-  await caches.delete(MEDIA_CACHE);
-};

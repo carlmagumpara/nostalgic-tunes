@@ -8,11 +8,8 @@ import { blobApiDevServer } from './server/vite-plugin.js';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
-  // Server-side config shared by the dev API middleware and the Vercel functions.
-  ['BLOB_ACCESS', 'AUTH0_DOMAIN', 'AUTH0_AUDIENCE', 'SESSION_SECRET', 'LEGACY_OWNER_SUB']
-    .forEach(key => {
-      if (env[key]) process.env[key] = env[key];
-    });
+  // Server-side config shared by the dev API middleware and client config route.
+  if (env.BLOB_ACCESS) process.env.BLOB_ACCESS = env.BLOB_ACCESS;
 
   return {
     plugins: [

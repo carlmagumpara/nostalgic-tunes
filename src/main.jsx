@@ -5,7 +5,6 @@ import App from 'src/App';
 import { LibraryProvider } from 'src/context/library';
 import { ToastProvider } from 'src/context/toast';
 import { ConfirmProvider } from 'src/shared/confirm';
-import { AuthProvider } from 'src/context/auth';
 import 'src/index.css';
 
 if ('serviceWorker' in navigator) {
@@ -18,16 +17,14 @@ const root = createRoot(document.getElementById('root'));
 
 root.render(
   <StrictMode>
-    <AuthProvider>
-      <LibraryProvider>
-        <BrowserRouter>
-          <ToastProvider>
-            <ConfirmProvider>
-              <App />
-            </ConfirmProvider>
-          </ToastProvider>
-        </BrowserRouter>
-      </LibraryProvider>
-    </AuthProvider>
+    <LibraryProvider>
+      <BrowserRouter>
+        <ToastProvider>
+          <ConfirmProvider>
+            <App />
+          </ConfirmProvider>
+        </ToastProvider>
+      </BrowserRouter>
+    </LibraryProvider>
   </StrictMode>
 );

@@ -4,17 +4,14 @@ import {
   FaGuitar,
   FaMusic,
   FaRecordVinyl,
-  FaSignOutAlt,
   FaUpload,
   FaUsers,
 } from 'react-icons/fa';
 import logo from 'src/assets/logo.png';
-import { useAuth } from 'src/context/auth';
 import { useLibrary } from 'src/context/library';
 import { MusicPlayerProvider } from 'src/context/music-player';
 import Button from 'src/components/ui/Button';
 import Card from 'src/components/ui/Card';
-import IconButton from 'src/components/ui/IconButton';
 import Modal from 'src/components/ui/Modal';
 import LogoLoader from 'src/shared/logo-loader';
 import MusicUploader from 'src/pages/songs/music-uploader';
@@ -34,7 +31,6 @@ const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-
 
 function Wrapper() {
   const { tracks, loading, error, refresh } = useLibrary();
-  const { user, logout } = useAuth();
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
@@ -61,15 +57,6 @@ function Wrapper() {
                 <FaUpload size={14} />
                 <span className="hidden sm:inline">Upload</span>
               </Button>
-              <span
-                className="hidden max-w-[160px] truncate text-xs text-slate-300 md:block"
-                title={user?.email || user?.name || ''}
-              >
-                {user?.name || user?.email}
-              </span>
-              <IconButton label="Sign out" onClick={logout}>
-                <FaSignOutAlt size={14} />
-              </IconButton>
             </div>
           </div>
         </header>

@@ -28,9 +28,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-# Agent scratch (not deliverables; see workspace-conventions)
-_plans/
-_docs/
-_runbooks/
-_tmp/
