@@ -16,6 +16,8 @@ function App() {
         <Route path="/artists" element={<Artists />} />
         <Route path="/genres" element={<Genres />} />
       </Route>
+      {/* Auth0 Universal Login returns here; handled by onRedirectCallback. */}
+      <Route path="/auth/callback" element={null} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

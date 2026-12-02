@@ -1,5 +1,6 @@
 import { del, get, put } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
+import { metric } from '@vercel/functions';
 
 /**
  * Shared API implementation used by the Vercel Functions (api/*.js)
@@ -75,6 +76,21 @@ class ApiError extends Error {
 const getBlobAccess = () => {
   const configured = (process.env.BLOB_ACCESS || '').toLowerCase();
   return configured === 'public' ? 'public' : 'private';
+};
+
+/**
+ * Non-secret Auth0 settings for the SPA. The domain and client ID are sent to
+ * the browser anyway (OAuth + PKCE); secrets (AUTH0_CLIENT_SECRET, AUTH0_SECRET)
+ * stay on the server and are never returned here. Returns null when Auth0
+ * isn't configured so the app can show a clear message instead of half-loading.
+ */
+const getAuth0PublicConfig = () => {
+  const domain = process.env.AUTH0_DOMAIN || '';
+  const clientId = process.env.AUTH0_CLIENT_ID || '';
+
+  if (!domain || !clientId) return null;
+
+  return { domain, clientId };
 };
 
 const streamUrlFor = pathname =>
@@ -389,7 +405,7 @@ const streamBlob = async ({ query, request, token, access }) => {
  * @param {Request} options.request    Web Request, used by handleUpload and Range
  * @param {string} options.token       BLOB_READ_WRITE_TOKEN value
  */
-export const handleApiRequest = async ({ method = 'GET', url = '/', body = null, request, token }) => {
+const handleApiRequestInner = async ({ method = 'GET', url = '/', body = null, request, token }) => {
   let pathname = url;
   let query = new URL(url, 'http://localhost').searchParams;
 
@@ -402,7 +418,7 @@ export const handleApiRequest = async ({ method = 'GET', url = '/', body = null,
   }
 
   if (pathname === '/api/config' && method === 'GET') {
-    return ok({ access: getBlobAccess() });
+    return ok({ access: getBlobAccess(), auth0: getAuth0PublicConfig() });
   }
 
   if (!token) {
@@ -443,3 +459,39 @@ export const handleApiRequest = async ({ method = 'GET', url = '/', body = null,
     return fail(error instanceof ApiError ? error.status : 500, error?.message || 'Unexpected server error');
   }
 };
+
+/** Low-cardinality route tag for Custom Metrics (never ids/queries). */
+const routeTag = (method, url) => {
+  let pathname = '/';
+  try {
+    pathname = new URL(url, 'http://localhost').pathname;
+  } catch {
+    // keep '/'
+  }
+  const route = pathname
+    .replace(/\/api\/tracks\/[^/]+/, '/api/tracks/:id')
+    .replace(/\/api\/stream/, '/api/stream');
+  return `${(method || 'GET').toUpperCase()} ${route}`;
+};
+
+/**
+ * Vercel Function entry: times the shared handler and emits Custom Metrics
+ * (`api.request`, `api.duration_ms`). `metric()` is a no-op outside Vercel.
+ */
+export const handleApiRequest = async options => {
+  const startedAt = performance.now();
+  const route = routeTag(options?.method, options?.url ?? '/');
+
+  try {
+    const result = await handleApiRequestInner(options);
+    const outcome = result && result.status < 400 ? 'success' : 'error';
+    metric('api.request', 1, { outcome, route });
+    metric('api.duration_ms', performance.now() - startedAt, { outcome, route });
+    return result;
+  } catch (error) {
+    metric('api.request', 1, { outcome: 'error', route });
+    metric('api.duration_ms', performance.now() - startedAt, { outcome: 'error', route });
+    throw error;
+  }
+};
+

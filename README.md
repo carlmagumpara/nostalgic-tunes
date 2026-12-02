@@ -71,7 +71,7 @@ The same handlers power local development and production:
 
 Uploads go directly from the browser to Vercel Blob using a client token, so large MP3s are not limited by Function request body size, and progress can be reported accurately. Blob assigns a unique suffix to every upload, so retries never collide; saving metadata upserts by track id and removes superseded blobs.
 
-The app has no built-in user accounts. If you deploy it publicly and want to restrict access, enable **Vercel Authentication** (or Deployment Protection) on the project.
+Application sign-in is handled by **Auth0** (see **Authentication (Auth0)** below). Vercel **Deployment Protection** can be added as a separate layer.
 
 ## Keyboard shortcuts
 
@@ -86,6 +86,32 @@ The app has no built-in user accounts. If you deploy it publicly and want to res
 | `R` | Cycle repeat (off → all → one) |
 
 Shortcuts are ignored while typing in form fields.
+
+
+## Authentication (Auth0)
+
+Sign-in is required to use the app. Authentication uses **Auth0** with **Universal Login** (redirect-based, authorization-code flow with **PKCE**; no passwords touch this app). The React app reads only the non-secret `AUTH0_DOMAIN` + `AUTH0_CLIENT_ID` from the server's `/api/config`; secrets stay server-side. After sign-in Auth0 returns to `/auth/callback`, which is handled by `@auth0/auth0-react`, and sign-out returns to the app origin.
+
+**Provisioned via Vercel Marketplace.** `vercel integration add auth0/client` (or **Integrations -> Auth0** in the dashboard) creates a new Auth0 tenant + application, connects this project, and injects `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET` (+ management keys) into the project environment. No code changes are needed to consume them. Removing the integration removes the connected Auth0 account; review the billing plan in the integration settings. `.env.local` is untracked and git-ignored; secrets are not committed.
+
+**Auth0 dashboard checks** (the native integration syncs Vercel deployment domains, but verify for local + canonical origins):
+
+- **Allowed Callback URLs** must include `http://localhost:5173/auth/callback`, `https://<your-production-domain>/auth/callback`.
+- **Allowed Logout URLs** must include `http://localhost:5173`, `https://<your-production-domain>`.
+- **Allowed Web Origins** / **CORS** must include your origins.
+
+**Local development.** The Vercel native integration stores the Auth0 variables as *Secret*, which can't be pulled to disk. Copy the two **non-secret** values (`AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`) from your Auth0 dashboard into `.env.local`:
+
+```env
+AUTH0_DOMAIN=your-tenant.auth0.com
+AUTH0_CLIENT_ID=your-spa-client-id
+```
+
+then `npm run dev`. (No client secret is needed for this SPA.) Production on Vercel needs no extra steps -- the integration injects the variables server-side.
+
+> Vercel **Deployment Protection** / **Vercel Authentication** is a separate, additional layer; it doesn't replace app-level Auth0 sign-in.
+
+**Custom metrics.** `server/api.js` emits `api.request` and `api.duration_ms` via `metric()` from `@vercel/functions` (no-op locally); query with `vercel metrics`.
 
 ## Deployment
 
