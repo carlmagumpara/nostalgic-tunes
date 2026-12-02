@@ -1,6 +1,7 @@
 import { del, get, put } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
 import { metric } from '@vercel/functions';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 /**
  * Shared API implementation used by the Vercel Functions (api/*.js)
@@ -71,6 +72,79 @@ class ApiError extends Error {
     this.status = status;
   }
 }
+
+ 
+let auth0Jwks;
+const getAuth0Jwks = domain => {
+  if (!auth0Jwks) {
+    auth0Jwks = createRemoteJWKSet(new URL(`https://${domain}/.well-known/jwks.json`));
+  }
+  return auth0Jwks;
+};
+
+/**
+ * Server-side OAuth authorization-code + PKCE exchange. The browser never
+ * sees `AUTH0_CLIENT_SECRET`; it is attached here, on the server. Works
+ * regardless of the Auth0 application type. The returned `id_token` is
+ * verified (signature via JWKS, issuer, audience, RS256) before we trust it.
+ */
+const exchangeAuth0Code = async ({ code, codeVerifier, redirectUri } = {}) => {
+  const domain = process.env.AUTH0_DOMAIN;
+  const clientId = process.env.AUTH0_CLIENT_ID;
+  const clientSecret = process.env.AUTH0_CLIENT_SECRET;
+
+  if (!domain || !clientId) throw new ApiError('Auth0 is not configured on the server', 500);
+  if (!code || !codeVerifier || !redirectUri) throw new ApiError('Missing authorization code', 400);
+
+  const params = new URLSearchParams({
+    grant_type: 'authorization_code',
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code,
+    code_verifier: codeVerifier,
+  });
+  if (clientSecret) params.set('client_secret', clientSecret); // server-only
+
+  let tokenRes;
+  try {
+    tokenRes = await fetch(`https://${domain}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: params.toString(),
+    });
+  } catch (err) {
+    throw new ApiError(`Could not reach Auth0 token endpoint: ${err?.message || 'network error'}`, 502);
+  }
+
+  const tokens = await tokenRes.json().catch(() => ({}));
+  if (!tokenRes.ok) {
+    throw new ApiError(tokens.error_description || tokens.error || 'Unauthorized', 401);
+  }
+  if (!tokens.id_token) throw new ApiError('Auth0 did not return an id_token', 401);
+
+  let payload;
+  try {
+    const verified = await jwtVerify(tokens.id_token, getAuth0Jwks(domain), {
+      issuer: `https://${domain}/`,
+      audience: clientId,
+      algorithms: ['RS256'],
+    });
+    payload = verified.payload;
+  } catch (err) {
+    throw new ApiError(`Invalid id_token: ${err?.message || 'verification failed'}`, 401);
+  }
+
+  const user = {
+    sub: payload.sub || null,
+    name: payload.name || payload.nickname || null,
+    nickname: payload.nickname || null,
+    email: payload.email || null,
+    emailVerified: payload.email_verified === true,
+    picture: payload.picture || null,
+  };
+
+  return { user };
+};
 
 /** Public stores serve direct URLs; private stores must be streamed by us. */
 const getBlobAccess = () => {
@@ -419,6 +493,15 @@ const handleApiRequestInner = async ({ method = 'GET', url = '/', body = null, r
 
   if (pathname === '/api/config' && method === 'GET') {
     return ok({ access: getBlobAccess(), auth0: getAuth0PublicConfig() });
+  }
+
+  // OAuth authorization-code + PKCE exchange. Server-side; does not need Blob.
+  if (pathname === '/api/auth-token' && method === 'POST') {
+    try {
+      return ok(await exchangeAuth0Code(body || {}));
+    } catch (error) {
+      return fail(error instanceof ApiError ? error.status : 500, error?.message || 'Unexpected server error');
+    }
   }
 
   if (!token) {

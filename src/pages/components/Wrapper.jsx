@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAuth0 } from '@auth0/auth0-react';
+import { useAuth } from 'src/context/auth';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   FaGuitar,
@@ -33,7 +33,7 @@ const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-
 
 function Wrapper() {
   const { tracks, loading, error, refresh } = useLibrary();
-  const { user, logout } = useAuth0();
+  const { user, logout } = useAuth();
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
@@ -71,7 +71,7 @@ function Wrapper() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}
+                onClick={() => logout()}
                 title="Sign out"
               >
                 <FaSignOutAlt size={14} />
