@@ -223,6 +223,14 @@ export const AuthProvider = ({ children }) => {
         setUser(nextUser);
         writeStoredUser(nextUser);
 
+        // New account on this browser must not inherit cached media.
+        try {
+          const { clearMediaCache } = await import('src/utils/media-cache');
+          await clearMediaCache().catch(() => {});
+        } catch {
+          // ignore
+        }
+
         try {
           window.sessionStorage.removeItem('nt_oauth_state');
           window.sessionStorage.removeItem('nt_pkce_verifier');
@@ -246,11 +254,26 @@ export const AuthProvider = ({ children }) => {
     run();
   }, [auth0, navigate, redirectUri]);
 
-  /* 4. Logout: clear local session, then Auth0's own session. */
-  const logout = useCallback(() => {
+  /* 4. Logout: clear local + server session + cached media, then Auth0. */
+  const logout = useCallback(async () => {
     setUser(null);
     writeStoredUser(null);
     setError(null);
+
+    // Clear our app session cookie.
+    try {
+      await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      // ignore; still log out of Auth0
+    }
+
+    // Don't let cached audio/art from this account leak to the next one.
+    try {
+      const { clearMediaCache } = await import('src/utils/media-cache');
+      await clearMediaCache().catch(() => {});
+    } catch {
+      // ignore
+    }
 
     if (!auth0?.domain) {
       window.location.reload();

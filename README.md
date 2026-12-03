@@ -62,12 +62,15 @@ The same handlers power local development and production:
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/config` | Returns the configured store access mode (`private` or `public`) |
-| `POST /api/upload` | Issues short-lived client upload tokens via `handleUpload`; validates path, MIME type and size |
-| `GET /api/stream?path=…` | Streams audio/artwork from a private store with Range support; redirects for public stores |
-| `GET /api/tracks` | Reads the track manifest from Blob |
-| `POST /api/tracks` | Appends uploaded track metadata to the manifest |
-| `DELETE /api/tracks?id=<id>` | Deletes the audio and cover blobs and removes the metadata entry |
+| `GET /api/config` | Returns store access mode + non-secret Auth0 `{domain, clientId}` (public) |
+| `POST /api/auth-token` | OAuth code+PKCE exchange; verifies `id_token`; sets `nt_session` (public) |
+| `POST /api/logout` | Clears `nt_session` |
+| `GET /api/me` | Returns current session user (or 401) |
+| `POST /api/upload` | Issues short-lived client upload tokens via `handleUpload`; validates **per-user namespaced** path, MIME type and size; requires session |
+| `GET /api/stream?path=…` | Streams audio/artwork with Range; **requires session + caller's own namespaced path + owned track**; redirects for public stores (after checks) |
+| `GET /api/tracks` | Reads the track manifest from Blob, **filtered to the caller's own tracks** |
+| `POST /api/tracks` | Appends uploaded track metadata to the manifest (stamps `owner`/`ownerKey`; caller's owned blobs only; rejects cross-user ids) |
+| `DELETE /api/tracks?id=<id>` | Deletes audio + cover blobs and removes metadata **only for the caller's own track** |
 
 Uploads go directly from the browser to Vercel Blob using a client token, so large MP3s are not limited by Function request body size, and progress can be reported accurately. Blob assigns a unique suffix to every upload, so retries never collide; saving metadata upserts by track id and removes superseded blobs.
 
@@ -107,16 +110,31 @@ AUTH0_DOMAIN=your-tenant.auth0.com
 AUTH0_CLIENT_ID=your-spa-client-id
 ```
 
-then `npm run dev`. (No client secret is needed for this SPA.) Production on Vercel needs no extra steps -- the integration injects the variables server-side.
+then `npm run dev`. (`AUTH0_CLIENT_SECRET` is used **server-side** by `/api/auth-token`; no client secret is sent to the browser.) Production on Vercel needs no extra steps -- the integration injects the variables server-side.
+
+Set **`SESSION_SECRET`** (a long random string; falls back to `AUTH0_SECRET`) so the server can sign its own `httpOnly` `nt_session` cookie. This cookie backs **per-user authorization**, not just sign-in.
 
 > Vercel **Deployment Protection** / **Vercel Authentication** is a separate, additional layer; it doesn't replace app-level Auth0 sign-in.
 
 **Custom metrics.** `server/api.js` emits `api.request` and `api.duration_ms` via `metric()` from `@vercel/functions` (no-op locally); query with `vercel metrics`.
 
+
+## Per-user library isolation
+
+**A user can only see (and play/edit/delete) tracks they uploaded.** Requires **application-level sign-in** (Auth0) **and** server-side authorization; the client is never trusted.
+
+- **Identity** comes from the server-verified Auth0 `id_token`, turned into a short-lived `httpOnly`, `SameSite=Lax`, `Secure` **`nt_session`** cookie (`server/auth.js`, `HS256`, `SESSION_SECRET`/`AUTH0_SECRET`). `sub` is taken from the verified token, never from request bodies. `GET /api/config`, `POST /api/auth-token`, `POST /api/logout` are public; **all data routes require `nt_session` (401)**.
+- **Ownership**: every track records `owner` (Auth0 `sub`) + `ownerKey = sha256(sub).slice(0,24)`. `GET /api/tracks` returns only `hasAccessToTrack`. `POST /api/tracks` stamps `owner`, rejects a track id that belongs to another user, and requires referenced blobs to be in the caller's namespace. `DELETE` re-checks ownership.
+- **Blob namespacing**: uploads are stored under `musics/<ownerKey>/…` and `covers/<ownerKey>/…`. `POST /api/upload` `handleUpload` `validateUpload` requires the pathname to start with `musics/<ownerKey>/` or `covers/<ownerKey>/` for the session. `GET /api/stream` requires session, rejects `..`/`\0`, requires `musics/<ownerKey>/`|`covers/<ownerKey>/`, and requires the path to belong to a track in the caller's owned library. `addRandomSuffix` prevents collisions.
+- **Vercel Blob's `blob.upload-completed` webhook** is signed by Vercel Blob (not a user) and is exempt from session, but still prefix-checked; `GET /api/stream` and `POST /api/tracks` re-verify ownership before serving/storing.
+- **Cached media**: client media cache + service-worker `nt-media-v1` are **cleared on logout and on account switch** (`clearMediaCache`); per-user paths + server re-checks + `403` prevent cross-account reads. The service worker caches `/api/stream` per full URL; a cached response is only ever the current user's own namespaced file, and caches are cleared on logout. (Offline cached content remains readable to the current user; the server still enforces ownership on network.)
+- **Existing data**: tracks with **no `owner` are not visible to anyone** under strict isolation. **Do not silently migrate.** To adopt pre-existing tracks, either assign them to a chosen `owner`/`ownerKey` in a **reviewed, reversible migration**, or set **`LEGACY_OWNER_SUB`** to expose *unowned* tracks to exactly one account. No automatic migration is run; nothing is deleted. Separately, existing blobs are not namespaced; with strict `/api/stream` checks those legacy tracks won't stream unless migrated/re-uploaded.
+- No admin/role concept; **no Organizations** unless you add them. `AUTH0_SECRET`/`AUTH0_CLIENT_SECRET`/`SESSION_SECRET`/`AUTH0_MANAGEMENT_API_*` are never sent to the browser; `AUTH0_DOMAIN`/`AUTH0_CLIENT_ID` (non-secret) are exposed via `/api/config`. `AUTH0_CLIENT_SECRET` is used server-side; `AUTH0_SECRET`/`SESSION_SECRET` sign sessions.
+
 ## Deployment
 
 1. Push the repository to GitHub/GitLab and import it into Vercel, or run `npx vercel` in the project directory.
-2. Set `BLOB_READ_WRITE_TOKEN` for **Production** (and Preview if needed) in **Project Settings → Environment Variables**. Add `BLOB_ACCESS=public` only if your store is public.
+2. Set `BLOB_READ_WRITE_TOKEN` for **Production** (and Preview if needed) in **Project Settings → Environment Variables**. Add `BLOB_ACCESS=public` only if your store is public. Set **`SESSION_SECRET`** (falls back to `AUTH0_SECRET`); optional **`LEGACY_OWNER_SUB`**.
 3. `vercel.json` uses `npm run build`, serves `dist/` and rewrites client routes to `index.html`. `/api/tracks`, `/api/upload`, `/api/config` and `/api/stream` are served by the functions in `api/`.
 4. Deploy with `npx vercel --prod` or through Git integration.
 
@@ -124,4 +142,4 @@ then `npm run dev`. (No client secret is needed for this SPA.) Production on Ver
 
 ## Notes on the Firebase removal
 
-Firebase Authentication, Firestore, Firebase Storage, `react-redux-firebase`, `redux-firestore`, Redux and their environment/config files have been removed. The previous Google sign-in gate is no longer required: all tracks live in the single Blob-backed library.
+Firebase Authentication, Firestore, Firebase Storage, `react-redux-firebase`, `redux-firestore`, Redux and their environment/config files have been removed. The previous Google sign-in gate is no longer required: all tracks live in the single Blob-backed library, filtered per signed-in user.
