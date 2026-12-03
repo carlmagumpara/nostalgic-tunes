@@ -6,7 +6,16 @@ import { CSS } from '@dnd-kit/utilities';
 import { useMusicPlayer } from 'src/context/music-player';
 import IconButton from 'src/components/ui/IconButton';
 
-function MusicItem({ index = null, item, onSelect, fromPlaylist = false, onRemove = null }) {
+function MusicItem({
+  index = null,
+  item,
+  onSelect,
+  fromPlaylist = false,
+  onRemove = null,
+  selectable = false,
+  selected = false,
+  onToggleSelect = null,
+}) {
   const { currentTrack, isPlaying, togglePlay, formatTime } = useMusicPlayer();
   const [interacting, setInteracting] = useState(false);
   const isCurrent = currentTrack?.id === item.id;
@@ -55,6 +64,23 @@ function MusicItem({ index = null, item, onSelect, fromPlaylist = false, onRemov
       }`}
     >
       <div className="flex min-w-0 items-center gap-3">
+        {selectable ? (
+          <span
+            className="flex shrink-0 items-center"
+            {...pauseInteraction}
+            onPointerDown={event => event.stopPropagation()}
+            onClick={event => event.stopPropagation()}
+            onKeyDown={event => event.stopPropagation()}
+          >
+            <input
+              type="checkbox"
+              className="h-4 w-4 cursor-pointer rounded border-ink-600 bg-ink-800 accent-brand-300"
+              checked={selected}
+              aria-label={`Select ${item.title}`}
+              onChange={() => onToggleSelect?.(item)}
+            />
+          </span>
+        ) : null}
         <img
           className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-ink-700"
           src={item.artUrl || item.picture}

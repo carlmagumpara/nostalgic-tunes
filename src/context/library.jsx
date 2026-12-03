@@ -74,15 +74,22 @@ export const LibraryProvider = ({ children }) => {
     return incoming;
   }, [tracks]);
 
-  const removeTrack = useCallback(async id => {
-    const track = tracks.find(item => item.id === id);
-    await deleteTrack(id);
-    setTracks(previous => previous.filter(item => item.id !== id));
-    if (track) uncacheMediaFiles(mediaUrls(track)).catch(() => {});
+  const removeTracks = useCallback(async ids => {
+    const idList = [...new Set(ids)].filter(Boolean);
+    if (!idList.length) return;
+    const idSet = new Set(idList);
+    const removed = tracks.filter(item => idSet.has(item.id));
+    await Promise.all(idList.map(id => deleteTrack(id)));
+    setTracks(previous => previous.filter(item => !idSet.has(item.id)));
+    if (removed.length) uncacheMediaFiles(removed.flatMap(mediaUrls)).catch(() => {});
   }, [tracks]);
 
+  const removeTrack = useCallback(async id => {
+    await removeTracks([id]);
+  }, [removeTracks]);
+
   return (
-    <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack, blobAccess }}>
+    <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack, removeTracks, blobAccess }}>
       {children}
     </Context.Provider>
   );
