@@ -33,6 +33,9 @@ const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-
     : 'text-slate-400 hover:bg-ink-900 hover:text-white'
 }`;
 
+/** Per-user storage quota: 1 GB. */
+const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;
+
 /** Total bytes of storage consumed by a user's tracks. */
 const storageConsumedBytes = tracks => tracks.reduce((total, track) => {
   const size = Number(track?.fileSize);
@@ -69,10 +72,10 @@ function Wrapper() {
               </span>
               <span
                 className="hidden items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 sm:flex"
-                title={`Storage consumed: ${formatBytes(storageUsedBytes)}`}
+                title={`Storage consumed: ${formatBytes(storageUsedBytes)} of ${formatBytes(STORAGE_LIMIT_BYTES)} (1 GB per user)`}
               >
                 <FaHdd size={12} className="text-slate-300" />
-                {formatBytes(storageUsedBytes)} used
+                {formatBytes(storageUsedBytes)} used / {formatBytes(STORAGE_LIMIT_BYTES)}
               </span>
               <Button size="sm" onClick={() => setUploadOpen(true)}>
                 <FaUpload size={14} />

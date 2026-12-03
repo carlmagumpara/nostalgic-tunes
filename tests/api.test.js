@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 /* global process */
-import { handleApiRequest } from '../server/api.js';
+import { handleApiRequest, storageUsedBytesAfter, STORAGE_LIMIT_BYTES } from '../server/api.js';
 import { SignJWT } from 'jose';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret';
@@ -203,4 +203,24 @@ test('/api/me reflects server session; logout clears it', async () => {
   assert.equal(logout.status, 200);
   assert.match(logout.headers['Set-Cookie'], /nt_session=/);
   assert.match(logout.headers['Set-Cookie'], /Max-Age=0/);
+});
+
+test('per-user storage quota counts owned tracks, drops replaced entries, limits to 1 GB', () => {
+  const session = { sub: 'auth0|user1', ownerKey: OWNER_KEY };
+  const existing = [
+    { id: 'a', owner: 'auth0|user1', fileSize: 100 },
+    { id: 'b', owner: 'auth0|user1', fileSize: 200 },
+    { id: 'c', owner: 'auth0|someone-else', fileSize: 10 ** 9 }, // not the caller's
+    { id: 'd', owner: 'auth0|user1' }, // no recorded size -> 0
+  ];
+
+  // Replace 'b' (200) with a 50-byte version, add 'e' (10): 100 + 50 + 10
+  const incoming = [
+    { id: 'b', owner: 'auth0|user1', fileSize: 50 },
+    { id: 'e', owner: 'auth0|user1', fileSize: 10 },
+  ];
+
+  assert.equal(storageUsedBytesAfter(existing, incoming, session), 160);
+  assert.equal(STORAGE_LIMIT_BYTES, 1024 * 1024 * 1024); // 1 GB per user
+  assert.ok(storageUsedBytesAfter(existing, incoming, session) <= STORAGE_LIMIT_BYTES);
 });

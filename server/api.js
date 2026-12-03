@@ -49,6 +49,32 @@ const IMAGE_TYPES = new Set([
 const MAX_AUDIO_SIZE = 100 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 
+/** Total storage each user may consume across their library: 1 GB. */
+export const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;
+
+/** Bytes a track contributes to its owner's storage total. */
+const trackStorageBytes = track => {
+  const size = Number(track?.fileSize);
+  return Number.isFinite(size) && size > 0 ? size : 0;
+};
+
+/**
+ * Storage a user would consume after adding `incoming` (and replacing
+ * same-id entries). Only the caller's own tracks count; replaced entries
+ * no longer do.
+ */
+export const storageUsedBytesAfter = (existing, incoming, session) => {
+  const incomingIds = new Set((incoming || []).map(track => track?.id));
+  const ownedRetained = (existing || []).filter(
+    track => hasAccessToTrack(track, session) && !incomingIds.has(track?.id)
+  );
+
+  return (
+    ownedRetained.reduce((total, track) => total + trackStorageBytes(track), 0) +
+    (incoming || []).reduce((total, track) => total + trackStorageBytes(track), 0)
+  );
+};
+
 const TRACK_FIELDS = [
   'id',
   'title',
@@ -387,6 +413,11 @@ const createTracks = async (body, token, access, session) => {
   // Superseded entries must also be the caller's own.
   const superseded = existing.filter(track => incomingIds.has(track.id) && hasAccessToTrack(track, session));
   const remaining = existing.filter(track => !incomingIds.has(track.id));
+
+  // Per-user storage quota: 1 GB total across the caller's library.
+  if (storageUsedBytesAfter(existing, tracks, session) > STORAGE_LIMIT_BYTES) {
+    return fail(413, 'Storage limit exceeded: 1 GB per user');
+  }
 
   await writeManifest([...remaining, ...tracks], token, access);
 
