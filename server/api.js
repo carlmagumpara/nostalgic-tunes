@@ -49,8 +49,8 @@ const IMAGE_TYPES = new Set([
 const MAX_AUDIO_SIZE = 100 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 
-/** Total storage each user may consume across their library: 1 GB. */
-export const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;
+/** Total storage each user may consume across their library: 2 GB. */
+export const STORAGE_LIMIT_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** Bytes a track contributes to its owner's storage total. */
 const trackStorageBytes = track => {
@@ -414,9 +414,9 @@ const createTracks = async (body, token, access, session) => {
   const superseded = existing.filter(track => incomingIds.has(track.id) && hasAccessToTrack(track, session));
   const remaining = existing.filter(track => !incomingIds.has(track.id));
 
-  // Per-user storage quota: 1 GB total across the caller's library.
+  // Per-user storage quota: 2 GB total across the caller's library.
   if (storageUsedBytesAfter(existing, tracks, session) > STORAGE_LIMIT_BYTES) {
-    return fail(413, 'Storage limit exceeded: 1 GB per user');
+    return fail(413, 'Storage limit exceeded: 2 GB per user');
   }
 
   await writeManifest([...remaining, ...tracks], token, access);

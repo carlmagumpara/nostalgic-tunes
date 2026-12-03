@@ -205,7 +205,7 @@ test('/api/me reflects server session; logout clears it', async () => {
   assert.match(logout.headers['Set-Cookie'], /Max-Age=0/);
 });
 
-test('per-user storage quota counts owned tracks, drops replaced entries, limits to 1 GB', () => {
+test('per-user storage quota counts owned tracks, drops replaced entries, limits to 2 GB', () => {
   const session = { sub: 'auth0|user1', ownerKey: OWNER_KEY };
   const existing = [
     { id: 'a', owner: 'auth0|user1', fileSize: 100 },
@@ -221,6 +221,6 @@ test('per-user storage quota counts owned tracks, drops replaced entries, limits
   ];
 
   assert.equal(storageUsedBytesAfter(existing, incoming, session), 160);
-  assert.equal(STORAGE_LIMIT_BYTES, 1024 * 1024 * 1024); // 1 GB per user
+  assert.equal(STORAGE_LIMIT_BYTES, 2 * 1024 * 1024 * 1024); // 2 GB per user
   assert.ok(storageUsedBytesAfter(existing, incoming, session) <= STORAGE_LIMIT_BYTES);
 });
