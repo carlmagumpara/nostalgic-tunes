@@ -1,8 +1,17 @@
+<<<<<<< Updated upstream
 import { useState } from 'react';
+<<<<<<< HEAD
 import { useAuth0 } from '@auth0/auth0-react';
+=======
+=======
+import { useMemo, useState } from 'react';
+import { useAuth } from 'src/context/auth';
+>>>>>>> Stashed changes
+>>>>>>> 7d95c53 (The app's fixed top header (src/pages/components/Wrapper.jsx) now shows a Storage used pill next to the song count.)
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   FaGuitar,
+  FaHdd,
   FaMusic,
   FaRecordVinyl,
   FaSignOutAlt,
@@ -15,6 +24,7 @@ import { MusicPlayerProvider } from 'src/context/music-player';
 import Button from 'src/components/ui/Button';
 import Card from 'src/components/ui/Card';
 import Modal from 'src/components/ui/Modal';
+import { formatBytes } from 'src/utils/audio';
 import LogoLoader from 'src/shared/logo-loader';
 import MusicUploader from 'src/pages/songs/music-uploader';
 
@@ -36,6 +46,15 @@ function Wrapper() {
   const { user, logout } = useAuth0();
   const [uploadOpen, setUploadOpen] = useState(false);
 
+  // Total storage consumed by this user across their uploaded tracks.
+  const storageUsedBytes = useMemo(
+    () => tracks.reduce((total, track) => {
+      const size = Number(track?.fileSize);
+      return Number.isFinite(size) && size > 0 ? total + size : total;
+    }, 0),
+    [tracks]
+  );
+
   const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
     isActive ? 'bg-ink-800 text-white' : 'text-slate-400 hover:text-white'
   }`;
@@ -55,6 +74,13 @@ function Wrapper() {
               <span className="hidden items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 sm:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
                 {tracks.length} song{tracks.length === 1 ? '' : 's'}
+              </span>
+              <span
+                className="hidden items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 sm:flex"
+                title={`Storage consumed: ${formatBytes(storageUsedBytes)}`}
+              >
+                <FaHdd size={12} className="text-slate-300" />
+                {formatBytes(storageUsedBytes)} used
               </span>
               <Button size="sm" onClick={() => setUploadOpen(true)}>
                 <FaUpload size={14} />
