@@ -60,3 +60,9 @@ export const uncacheMediaFiles = async (urls = []) => {
   await Promise.all([...new Set(urls.map(cacheKey).filter(Boolean))]
     .map(url => cache.delete(url)));
 };
+
+/** Clears the whole media cache (e.g. on logout / account switch). */
+export const clearMediaCache = async () => {
+  if (!('caches' in window)) return;
+  await caches.delete(MEDIA_CACHE);
+};

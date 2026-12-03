@@ -1,6 +1,8 @@
 const request = async (path, options = {}) => {
   const response = await fetch(path, {
     ...options,
+    // Send our httpOnly nt_session cookie for per-user API enforcement.
+    credentials: 'same-origin',
     headers: {
       Accept: 'application/json',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -43,6 +45,7 @@ export const uploadAsset = async (pathname, file, onProgress, access = 'private'
   return upload(pathname, file, {
     access,
     handleUploadUrl: '/api/upload',
+    // @vercel/blob posts to /api/upload same-origin; our httpOnly cookie rides along.
     clientPayload: JSON.stringify({
       contentType: file.type,
       size: file.size,
@@ -52,3 +55,7 @@ export const uploadAsset = async (pathname, file, onProgress, access = 'private'
     },
   });
 };
+
+/** Clear the app session cookie on the server. */
+export const logoutSession = () =>
+  request('/api/logout', { method: 'POST' }).catch(() => {});

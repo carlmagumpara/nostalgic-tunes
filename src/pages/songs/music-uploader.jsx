@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { FaCloudUploadAlt, FaTrash } from 'react-icons/fa';
 import { uploadAsset } from 'src/api/library';
 import { useLibrary } from 'src/context/library';
+import { useAuth } from 'src/context/auth';
 import { useToast } from 'src/context/toast';
 import Button from 'src/components/ui/Button';
 import IconButton from 'src/components/ui/IconButton';
@@ -73,6 +74,8 @@ const coverFromFile = async (tags, id) => {
 
 function MusicUploader({ handleClose }) {
   const { addTracks, blobAccess } = useLibrary();
+  const { user } = useAuth();
+  const ownerKey = user?.ownerKey || '';
   const toast = useToast();
 
   const [staged, setStaged] = useState([]);
@@ -158,14 +161,14 @@ function MusicUploader({ handleClose }) {
         setProgress(previous => ({ ...previous, [item.id]: 1 }));
 
         const cover = await uploadAsset(
-          `covers/${item.coverFile.name}`,
+          `covers/${ownerKey}/${item.coverFile.name}`,
           item.coverFile,
           percentage => setProgress(previous => ({ ...previous, [item.id]: Math.round(percentage / 2) })),
           blobAccess
         );
 
         const audio = await uploadAsset(
-          `musics/${item.id}.${audioExtension(item.file)}`,
+          `musics/${ownerKey}/${item.id}.${audioExtension(item.file)}`,
           item.file,
           percentage => setProgress(previous => ({ ...previous, [item.id]: 50 + Math.round(percentage / 2) })),
           blobAccess

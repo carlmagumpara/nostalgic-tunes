@@ -1,10 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+/* global process */
 import { handleApiRequest } from '../server/api.js';
+import { SignJWT } from 'jose';
 
-const uploadRequest = body => new Request('http://localhost:5173/api/upload', {
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret';
+
+const SESSION_SECRET = new TextEncoder().encode(process.env.SESSION_SECRET);
+const OWNER_KEY = 'owner1';
+
+// Build a valid nt_session cookie (same shape server/auth.js issues).
+const sessionCookie = async ({ sub = 'auth0|user1', ownerKey = OWNER_KEY } = {}) => {
+  const token = await new SignJWT({ sub, ownerKey, name: '', email: '' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('1h')
+    .sign(SESSION_SECRET);
+  return `nt_session=${encodeURIComponent(token)}`;
+};
+
+const uploadRequest = (body, cookie = '') => new Request('http://localhost:5173/api/upload', {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: JSON.stringify(body),
 });
 
@@ -47,7 +64,7 @@ test('rejects upload paths outside the allowed prefixes', async () => {
       type: 'blob.generate-client-token',
       payload: { pathname: 'other/file.mp3', multipart: false, clientPayload: null },
     },
-    request: uploadRequest({}),
+    request: uploadRequest({}, await sessionCookie()),
   });
 
   assert.equal(result.status, 400);
@@ -60,12 +77,12 @@ test('rejects unsupported upload content types', async () => {
     body: {
       type: 'blob.generate-client-token',
       payload: {
-        pathname: 'musics/song.mp3',
+        pathname: `musics/${OWNER_KEY}/song.mp3`,
         multipart: false,
         clientPayload: JSON.stringify({ contentType: 'text/plain', size: 1024 }),
       },
     },
-    request: uploadRequest({}),
+    request: uploadRequest({}, await sessionCookie()),
   });
 
   assert.equal(result.status, 400);
@@ -78,11 +95,11 @@ test('client token allows the content type derived from the file extension', asy
   const result = await handleApiRequest({
     ...tokenRequest,
     token: 'vercel_blob_rw_testtoken_testsecret',
-    request: uploadRequest({}),
+    request: uploadRequest({}, await sessionCookie()),
     body: {
       type: 'blob.generate-client-token',
       payload: {
-        pathname: 'musics/song.m4a',
+        pathname: `musics/${OWNER_KEY}/song.m4a`,
         multipart: false,
         clientPayload: JSON.stringify({ contentType: 'audio/x-m4a', size: 1024 }),
       },
@@ -99,7 +116,7 @@ test('rejects invalid stream paths', async () => {
   const result = await handleApiRequest({
     method: 'GET',
     url: '/api/stream',
-    request: new Request('http://localhost:5173/api/stream'),
+    request: new Request('http://localhost:5173/api/stream', { headers: { cookie: await sessionCookie() } }),
     token: 'test-token',
   });
 
@@ -112,7 +129,78 @@ test('rejects empty track manifests', async () => {
     url: '/api/tracks',
     body: {},
     token: 'test-token',
+    request: new Request('http://localhost:5173/api/tracks', { method: 'POST', headers: { cookie: await sessionCookie() } }),
   });
 
   assert.equal(result.status, 400);
+});
+
+test('protected data routes require a server session', async () => {
+  const tracks = await handleApiRequest({
+    method: 'GET',
+    url: '/api/tracks',
+    token: 'test-token',
+    request: new Request('http://localhost:5173/api/tracks'),
+  });
+  assert.equal(tracks.status, 401);
+
+  const upload = await handleApiRequest({
+    method: 'POST',
+    url: '/api/upload',
+    token: 'test-token',
+    request: new Request('http://localhost:5173/api/upload', { method: 'POST' }),
+    body: { type: 'blob.generate-client-token', payload: { pathname: `musics/${OWNER_KEY}/a.mp3` } },
+  });
+  assert.equal(upload.status, 401);
+});
+
+test('uploads must be in the caller\'s own namespaced folder', async () => {
+  const result = await handleApiRequest({
+    ...tokenRequest,
+    token: 'test-token',
+    request: uploadRequest({}, await sessionCookie()),
+    body: {
+      type: 'blob.generate-client-token',
+      payload: {
+        pathname: 'musics/someone-else/song.mp3',
+        multipart: false,
+        clientPayload: JSON.stringify({ contentType: 'audio/mpeg', size: 1024 }),
+      },
+    },
+  });
+  assert.equal(result.status, 400);
+});
+
+test('stream refuses paths outside the caller\'s own folder', async () => {
+  const cookie = await sessionCookie();
+  const result = await handleApiRequest({
+    method: 'GET',
+    url: `/api/stream?path=${encodeURIComponent('musics/someone-else/song.mp3')}`,
+    request: new Request('http://localhost:5173/api/stream', { headers: { cookie } }),
+    token: 'test-token',
+  });
+  assert.equal(result.status, 403);
+});
+
+test('/api/me reflects server session; logout clears it', async () => {
+  const me = await handleApiRequest({
+    method: 'GET',
+    url: '/api/me',
+    request: new Request('http://localhost:5173/api/me', { headers: { cookie: await sessionCookie() } }),
+  });
+  assert.equal(me.status, 200);
+  assert.equal(me.data.user.sub, 'auth0|user1');
+  assert.equal(me.data.user.ownerKey, OWNER_KEY);
+
+  const anon = await handleApiRequest({ method: 'GET', url: '/api/me', request: new Request('http://localhost:5173/api/me') });
+  assert.equal(anon.status, 401);
+
+  const logout = await handleApiRequest({
+    method: 'POST',
+    url: '/api/logout',
+    request: new Request('http://localhost:5173/api/logout', { method: 'POST' }),
+  });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers['Set-Cookie'], /nt_session=/);
+  assert.match(logout.headers['Set-Cookie'], /Max-Age=0/);
 });

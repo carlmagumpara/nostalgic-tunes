@@ -1,13 +1,7 @@
-<<<<<<< Updated upstream
 import { useState } from 'react';
-<<<<<<< HEAD
-import { useAuth0 } from '@auth0/auth0-react';
-=======
-=======
-import { useMemo, useState } from 'react';
 import { useAuth } from 'src/context/auth';
->>>>>>> Stashed changes
->>>>>>> 7d95c53 (The app's fixed top header (src/pages/components/Wrapper.jsx) now shows a Storage used pill next to the song count.)
+import { useAuth0 } from '@auth0/auth0-react';
+import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   FaGuitar,
@@ -43,7 +37,7 @@ const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-
 
 function Wrapper() {
   const { tracks, loading, error, refresh } = useLibrary();
-  const { user, logout } = useAuth0();
+  const { user, logout } = useAuth();
   const [uploadOpen, setUploadOpen] = useState(false);
 
   // Total storage consumed by this user across their uploaded tracks.
@@ -97,7 +91,7 @@ function Wrapper() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}
+                onClick={() => logout()}
                 title="Sign out"
               >
                 <FaSignOutAlt size={14} />
