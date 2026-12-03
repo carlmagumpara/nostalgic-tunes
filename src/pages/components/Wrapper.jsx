@@ -1,20 +1,5 @@
-<<<<<<< HEAD
-import { useState } from 'react';
-=======
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-import { useState } from 'react';
-<<<<<<< HEAD
-import { useAuth0 } from '@auth0/auth0-react';
-=======
-=======
-=======
->>>>>>> Stashed changes
 import { useMemo, useState } from 'react';
->>>>>>> 74ce26e (conflict fixed)
 import { useAuth } from 'src/context/auth';
-import { useAuth0 } from '@auth0/auth0-react';
-import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   FaGuitar,
@@ -48,19 +33,19 @@ const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-
     : 'text-slate-400 hover:bg-ink-900 hover:text-white'
 }`;
 
+/** Total bytes of storage consumed by a user's tracks. */
+const storageConsumedBytes = tracks => tracks.reduce((total, track) => {
+  const size = Number(track?.fileSize);
+  return Number.isFinite(size) && size > 0 ? total + size : total;
+}, 0);
+
 function Wrapper() {
   const { tracks, loading, error, refresh } = useLibrary();
   const { user, logout } = useAuth();
   const [uploadOpen, setUploadOpen] = useState(false);
 
   // Total storage consumed by this user across their uploaded tracks.
-  const storageUsedBytes = useMemo(
-    () => tracks.reduce((total, track) => {
-      const size = Number(track?.fileSize);
-      return Number.isFinite(size) && size > 0 ? total + size : total;
-    }, 0),
-    [tracks]
-  );
+  const storageUsedBytes = useMemo(() => storageConsumedBytes(tracks), [tracks]);
 
   const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
     isActive ? 'bg-ink-800 text-white' : 'text-slate-400 hover:text-white'
