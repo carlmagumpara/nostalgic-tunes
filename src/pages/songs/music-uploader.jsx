@@ -26,7 +26,7 @@ const ACCEPT = {
   'audio/aac': ['.aac'],
   'audio/ogg': ['.ogg'],
 };
-const MAX_SIZE = 100 * 1024 * 1024;
+const MAX_SIZE = 5 * 1024 * 1024 * 1024;
 
 const readTags = file => new Promise(resolve => {
   jsmediatags.read(file, {
@@ -95,7 +95,7 @@ function MusicUploader({ handleClose }) {
       }
 
       if (file.size > MAX_SIZE) {
-        toast?.error(`${file.name} is larger than 100 MB`);
+        toast?.error(`${file.name} is larger than 5 GB`);
         return false;
       }
 
@@ -243,7 +243,7 @@ function MusicUploader({ handleClose }) {
                     </span>
                   ))}
                   <span className="rounded-full bg-ink-800 px-2.5 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-ink-700">
-                    up to 100 MB
+                    up to 5 GB
                   </span>
                 </div>
               </>
