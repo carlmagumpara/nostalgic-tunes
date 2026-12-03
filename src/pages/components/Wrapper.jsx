@@ -1,4 +1,17 @@
+<<<<<<< HEAD
 import { useState } from 'react';
+=======
+<<<<<<< Updated upstream
+<<<<<<< Updated upstream
+import { useState } from 'react';
+<<<<<<< HEAD
+import { useAuth0 } from '@auth0/auth0-react';
+=======
+=======
+=======
+>>>>>>> Stashed changes
+import { useMemo, useState } from 'react';
+>>>>>>> 74ce26e (conflict fixed)
 import { useAuth } from 'src/context/auth';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useMemo, useState } from 'react';
