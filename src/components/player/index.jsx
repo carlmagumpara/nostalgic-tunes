@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  FaExternalLinkAlt,
   FaPause,
   FaPlay,
   FaRedo,
@@ -10,21 +11,18 @@ import {
   FaTimes,
   FaVolumeMute,
   FaVolumeUp,
-  FaWindowRestore,
 } from 'react-icons/fa';
 import { MdOutlineShuffle, MdQueueMusic } from 'react-icons/md';
 import { useMusicPlayer } from 'src/context/music-player';
 import Drawer from 'src/components/ui/Drawer';
 import IconButton from 'src/components/ui/IconButton';
 import logo from 'src/assets/logo.png';
-import MiniPlayer from './mini-player';
 import Queue from './queue';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
 const Player = () => {
   const [queueOpen, setQueueOpen] = useState(false);
-  const [miniPlayerOpen, setMiniPlayerOpen] = useState(false);
   const {
     currentTrack,
     playlist,
@@ -54,6 +52,11 @@ const Player = () => {
   const progress = duration ? Math.min((currentTime / duration) * 100, 100) : 0;
   const volumePercent = muted ? 0 : volume * 100;
 
+  const openExternalMiniPlayer = () => {
+    const miniPlayerWindow = window.open('/mini-player', 'nostalgic-tunes-mini-player');
+    miniPlayerWindow?.focus();
+  };
+
   return (
     <>
       {error ? (
@@ -64,8 +67,6 @@ const Player = () => {
           </button>
         </div>
       ) : null}
-
-      {miniPlayerOpen ? <MiniPlayer onClose={() => setMiniPlayerOpen(false)} /> : null}
 
       <nav
         aria-label="Music player"
@@ -169,11 +170,11 @@ const Player = () => {
               ))}
             </select>
             <IconButton
-              label="Open floating miniplayer"
-              onClick={() => setMiniPlayerOpen(true)}
+              label="Open external miniplayer tab"
+              onClick={openExternalMiniPlayer}
               disabled={!currentTrack}
             >
-              <FaWindowRestore size={18} />
+              <FaExternalLinkAlt size={18} />
             </IconButton>
             <IconButton label="Open queue" onClick={() => setQueueOpen(true)} className="relative">
               <MdQueueMusic size={21} />
