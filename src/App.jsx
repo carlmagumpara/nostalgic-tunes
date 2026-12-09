@@ -1,5 +1,4 @@
 import { Routes, Route } from 'react-router-dom';
-import ExternalMiniPlayer from 'src/components/player/mini-player';
 import Wrapper from 'src/pages/components/Wrapper';
 import NotFound from 'src/pages/not-found';
 import Songs from 'src/pages/songs';
@@ -10,7 +9,6 @@ import Genres from 'src/pages/genres';
 function App() {
   return (
     <Routes>
-      <Route path="/mini-player" element={<ExternalMiniPlayer />} />
       <Route element={<Wrapper />}>
         <Route path="/" element={<Songs />} />
         <Route path="/search/:key/:value" element={<Songs />} />

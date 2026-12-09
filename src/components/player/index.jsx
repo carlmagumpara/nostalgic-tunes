@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  FaExternalLinkAlt,
   FaPause,
   FaPlay,
   FaRedo,
@@ -17,6 +16,7 @@ import { useMusicPlayer } from 'src/context/music-player';
 import Drawer from 'src/components/ui/Drawer';
 import IconButton from 'src/components/ui/IconButton';
 import logo from 'src/assets/logo.png';
+import PictureInPictureButton from './mini-player';
 import Queue from './queue';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
@@ -51,11 +51,6 @@ const Player = () => {
 
   const progress = duration ? Math.min((currentTime / duration) * 100, 100) : 0;
   const volumePercent = muted ? 0 : volume * 100;
-
-  const openExternalMiniPlayer = () => {
-    const miniPlayerWindow = window.open('/mini-player', 'nostalgic-tunes-mini-player');
-    miniPlayerWindow?.focus();
-  };
 
   return (
     <>
@@ -169,13 +164,7 @@ const Player = () => {
                 <option key={speed} value={speed}>{speed}×</option>
               ))}
             </select>
-            <IconButton
-              label="Open external miniplayer tab"
-              onClick={openExternalMiniPlayer}
-              disabled={!currentTrack}
-            >
-              <FaExternalLinkAlt size={18} />
-            </IconButton>
+            <PictureInPictureButton disabled={!currentTrack} />
             <IconButton label="Open queue" onClick={() => setQueueOpen(true)} className="relative">
               <MdQueueMusic size={21} />
               {playlist.length ? (

@@ -1,5 +1,3 @@
-export const MINI_PLAYER_CHANNEL = 'nostalgic-tunes-mini-player';
-
 export const titleCase = string => String(string)
   .replace(/_/g, ' ')
   .replace(/-/g, ' ')

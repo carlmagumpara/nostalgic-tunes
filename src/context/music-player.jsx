@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLibrary } from 'src/context/library';
 import { formatTime } from 'src/utils/audio';
-import { MINI_PLAYER_CHANNEL } from 'src/utils';
 import Player from 'src/components/player';
 
 const Context = createContext();
@@ -30,8 +29,6 @@ export const MusicPlayerProvider = ({ children }) => {
   const audioRef = useRef(null);
   const shouldPlayRef = useRef(false);
   const actionsRef = useRef({});
-  const miniPlayerChannelRef = useRef(null);
-  const miniPlayerStateRef = useRef({});
 
   const [playlist, setPlaylist] = useState(() => {
     const stored = readStored('nt-queue', []);
@@ -307,69 +304,6 @@ export const MusicPlayerProvider = ({ children }) => {
     toggleShuffle,
     cycleRepeat,
   };
-
-  miniPlayerStateRef.current = {
-    currentTrack,
-    playlistLength: playlist.length,
-    isPlaying,
-    isBuffering,
-    currentTime,
-    duration,
-  };
-
-  // Keep a separate external miniplayer tab in sync with this player.
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return undefined;
-
-    const channel = new BroadcastChannel(MINI_PLAYER_CHANNEL);
-    miniPlayerChannelRef.current = channel;
-
-    const sendState = () => {
-      channel.postMessage({ type: 'state', state: miniPlayerStateRef.current });
-    };
-
-    const onMessage = event => {
-      const message = event.data;
-
-      if (message?.type === 'request-state') {
-        sendState();
-        return;
-      }
-
-      if (message?.type !== 'command') return;
-
-      switch (message.command) {
-        case 'togglePlay':
-          actionsRef.current.togglePlay?.();
-          break;
-        case 'next':
-          actionsRef.current.next?.();
-          break;
-        case 'previous':
-          actionsRef.current.previous?.();
-          break;
-        default:
-          break;
-      }
-    };
-
-    channel.addEventListener('message', onMessage);
-    sendState();
-
-    return () => {
-      channel.postMessage({ type: 'main-close' });
-      channel.removeEventListener('message', onMessage);
-      channel.close();
-      miniPlayerChannelRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    miniPlayerChannelRef.current?.postMessage({
-      type: 'state',
-      state: miniPlayerStateRef.current,
-    });
-  }, [currentTrack, playlist.length, isPlaying, isBuffering, currentTime, duration]);
 
   // Media Session integration (OS-level controls and lock screen).
   useEffect(() => {

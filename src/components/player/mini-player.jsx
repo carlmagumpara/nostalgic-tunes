@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FaPause,
   FaPlay,
@@ -7,185 +8,273 @@ import {
   FaStepForward,
   FaTimes,
 } from 'react-icons/fa';
+import { MdPictureInPicture } from 'react-icons/md';
 import logo from 'src/assets/logo.png';
 import IconButton from 'src/components/ui/IconButton';
-import { formatTime } from 'src/utils/audio';
-import { MINI_PLAYER_CHANNEL } from 'src/utils';
+import { useMusicPlayer } from 'src/context/music-player';
+import { formatTime as formatTimeValue } from 'src/utils/audio';
 
-const INITIAL_STATE = {
-  currentTrack: null,
-  playlistLength: 0,
-  isPlaying: false,
-  isBuffering: false,
-  currentTime: 0,
-  duration: 0,
-  connected: false,
-};
+const PIP_WIDTH = 360;
+const PIP_HEIGHT = 200;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
-const ExternalMiniPlayer = () => {
-  const channelRef = useRef(null);
-  const [state, setState] = useState(INITIAL_STATE);
+const safeNumber = value => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+};
 
-  const {
-    currentTrack,
-    playlistLength = 0,
-    isPlaying,
-    isBuffering,
-    currentTime = 0,
-    duration = 0,
-    connected,
-  } = state;
+const copyPipStyles = pipWindow => {
+  const pipDocument = pipWindow.document;
+  const nodes = document.querySelectorAll('link[rel="stylesheet"], style');
 
-  useEffect(() => {
-    document.title = currentTrack
-      ? `${currentTrack.title || 'Nostalgic Tunes'} · Miniplayer`
-      : 'Nostalgic Tunes Miniplayer';
-  }, [currentTrack]);
+  nodes.forEach(node => {
+    const clone = node.cloneNode(true);
 
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return undefined;
+    if (node.tagName === 'LINK') {
+      clone.setAttribute('href', node.href);
+    }
 
-    const channel = new BroadcastChannel(MINI_PLAYER_CHANNEL);
-    channelRef.current = channel;
+    pipDocument.head.appendChild(clone);
+  });
+};
 
-    const requestState = () => channel.postMessage({ type: 'request-state' });
-    const onMessage = event => {
-      const message = event.data;
-
-      if (message?.type === 'state') {
-        setState({
-          ...INITIAL_STATE,
-          ...(message.state || {}),
-          connected: true,
-        });
-      } else if (message?.type === 'main-close') {
-        setState(current => ({ ...current, connected: false }));
-        requestState();
-      }
-    };
-
-    channel.addEventListener('message', onMessage);
-    requestState();
-
-    return () => {
-      channel.removeEventListener('message', onMessage);
-      channel.close();
-      channelRef.current = null;
-    };
-  }, []);
-
-  const sendCommand = command => {
-    if (!connected) return;
-    channelRef.current?.postMessage({ type: 'command', command });
-  };
-
-  const closeMiniPlayer = () => {
-    window.close();
-  };
-
-  const progress = Number.isFinite(Number(currentTime)) && Number.isFinite(Number(duration)) && Number(duration) > 0
-    ? clamp((Number(currentTime) / Number(duration)) * 100, 0, 100)
+const MiniPlayerCard = ({
+  currentTrack,
+  playlist = [],
+  isPlaying,
+  isBuffering,
+  currentTime = 0,
+  duration = 0,
+  formatPlaybackTime,
+  togglePlay,
+  next,
+  previous,
+  onClose,
+}) => {
+  const safeCurrentTime = safeNumber(currentTime);
+  const safeDuration = safeNumber(duration);
+  const progress = safeDuration > 0
+    ? clamp((safeCurrentTime / safeDuration) * 100, 0, 100)
     : 0;
   const artwork = currentTrack?.artUrl || currentTrack?.picture || logo;
   const artistLine = currentTrack
     ? [currentTrack.artist, currentTrack.album].filter(Boolean).join(' · ') || 'Unknown artist'
-    : connected
-      ? 'Upload a song to start listening'
-      : 'Open Nostalgic Tunes in another tab';
-  const canControl = Boolean(connected && currentTrack);
-  const safeCurrentTime = Number.isFinite(Number(currentTime)) ? Number(currentTime) : 0;
-  const safeDuration = Number.isFinite(Number(duration)) ? Number(duration) : 0;
+    : 'Upload a song to start listening';
+  const canControl = Boolean(currentTrack);
+  const formatTime = typeof formatPlaybackTime === 'function' ? formatPlaybackTime : formatTimeValue;
 
   return (
-    <main className="min-h-screen bg-ink-950 p-3 text-white" aria-label="External miniplayer">
-      <section className="relative mx-auto flex min-h-[calc(100vh-1.5rem)] w-full max-w-sm flex-col justify-between overflow-hidden rounded-2xl border border-ink-700 bg-ink-900 shadow-2xl">
-        <div className="relative p-3">
-          <IconButton
-            label="Close miniplayer"
-            onClick={closeMiniPlayer}
-            className="absolute right-2 top-2 h-8 w-8"
-          >
-            <FaTimes size={13} />
-          </IconButton>
+    <aside aria-label="Picture-in-picture miniplayer" className="relative h-full w-full overflow-hidden bg-ink-900 text-white">
+      <div className="relative p-3">
+        <IconButton
+          label="Close picture-in-picture"
+          onClick={onClose}
+          className="absolute right-2 top-2 h-8 w-8"
+        >
+          <FaTimes size={13} />
+        </IconButton>
 
-          <div className="flex min-w-0 items-center gap-3 pr-9">
-            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-ink-800 ring-1 ring-ink-700">
-              <img src={artwork} alt="" className="h-full w-full object-cover" />
-              {isBuffering && currentTrack ? (
-                <span className="absolute inset-0 flex items-center justify-center bg-black text-white">
-                  <FaSpinner className="animate-spin" size={17} />
-                </span>
-              ) : null}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-white" title={currentTrack?.title || ''}>
-                {currentTrack?.title || (connected ? 'Nothing playing' : 'Nostalgic Tunes')}
-              </p>
-              <p className="truncate text-xs text-slate-400">{artistLine}</p>
-            </div>
+        <div className="flex min-w-0 items-center gap-3 pr-9">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-ink-800 ring-1 ring-ink-700">
+            <img src={artwork} alt="" className="h-full w-full object-cover" />
+            {isBuffering && currentTrack ? (
+              <span className="absolute inset-0 flex items-center justify-center bg-black text-white">
+                <FaSpinner className="animate-spin" size={17} />
+              </span>
+            ) : null}
           </div>
-
-          <div className="mt-3 flex items-center justify-center gap-2">
-            <IconButton
-              label="Previous track"
-              onClick={() => sendCommand('previous')}
-              disabled={!canControl || !playlistLength}
-              className="h-9 w-9"
-            >
-              <FaStepBackward size={15} />
-            </IconButton>
-            <button
-              type="button"
-              onClick={() => sendCommand('togglePlay')}
-              disabled={!canControl}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-              aria-keyshortcuts="Space"
-              title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-black transition hover:bg-brand-300 disabled:pointer-events-none disabled:opacity-40"
-            >
-              {isPlaying ? <FaPause size={16} /> : <FaPlay size={16} />}
-            </button>
-            <IconButton
-              label="Next track"
-              onClick={() => sendCommand('next')}
-              disabled={!canControl || !playlistLength}
-              className="h-9 w-9"
-            >
-              <FaStepForward size={15} />
-            </IconButton>
-          </div>
-        </div>
-
-        <div className="px-3 pb-3">
-          <div
-            role="progressbar"
-            aria-label="Playback progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress)}
-            aria-valuetext={`${formatTime(safeCurrentTime)} of ${formatTime(safeDuration)}`}
-            className="h-1 overflow-hidden rounded-full bg-ink-700"
-          >
-            <div
-              className="h-full rounded-full bg-white transition-[width]"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums text-slate-500">
-            <span>{formatTime(safeCurrentTime)}</span>
-            <span>{formatTime(safeDuration)}</span>
-          </div>
-          {!connected ? (
-            <p className="mt-3 rounded-xl border border-ink-700 bg-ink-950 px-3 py-2 text-xs text-slate-300" role="status">
-              Waiting for a Nostalgic Tunes tab to connect.
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-white" title={currentTrack?.title || ''}>
+              {currentTrack?.title || 'Nothing playing'}
             </p>
-          ) : null}
+            <p className="truncate text-xs text-slate-400">{artistLine}</p>
+          </div>
         </div>
-      </section>
-    </main>
+
+        <div className="mt-3 flex items-center justify-center gap-2">
+          <IconButton
+            label="Previous track"
+            onClick={() => previous()}
+            disabled={!canControl || !playlist.length}
+            className="h-9 w-9"
+          >
+            <FaStepBackward size={15} />
+          </IconButton>
+          <button
+            type="button"
+            onClick={togglePlay}
+            disabled={!canControl}
+            aria-label={isPlaying ? 'Pause' : 'Play'}
+            aria-keyshortcuts="Space"
+            title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-black transition hover:bg-brand-300 disabled:pointer-events-none disabled:opacity-40"
+          >
+            {isPlaying ? <FaPause size={16} /> : <FaPlay size={16} />}
+          </button>
+          <IconButton
+            label="Next track"
+            onClick={() => next()}
+            disabled={!canControl || !playlist.length}
+            className="h-9 w-9"
+          >
+            <FaStepForward size={15} />
+          </IconButton>
+        </div>
+      </div>
+
+      <div className="px-3 pb-3">
+        <div
+          role="progressbar"
+          aria-label="Playback progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress)}
+          aria-valuetext={`${formatTime(safeCurrentTime)} of ${formatTime(safeDuration)}`}
+          className="h-1 overflow-hidden rounded-full bg-ink-700"
+        >
+          <div
+            className="h-full rounded-full bg-white transition-[width]"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums text-slate-500">
+          <span>{formatTime(safeCurrentTime)}</span>
+          <span>{formatTime(safeDuration)}</span>
+        </div>
+      </div>
+    </aside>
   );
 };
 
-export default ExternalMiniPlayer;
+const PictureInPictureButton = ({ disabled = false }) => {
+  const {
+    currentTrack,
+    playlist = [],
+    isPlaying,
+    isBuffering,
+    currentTime = 0,
+    duration = 0,
+    formatTime,
+    togglePlay,
+    next,
+    previous,
+  } = useMusicPlayer();
+
+  const pipWindowRef = useRef(null);
+  const [pipTarget, setPipTarget] = useState(null);
+  const [pipError, setPipError] = useState('');
+
+  const closePictureInPicture = () => {
+    const pipWindow = pipWindowRef.current;
+    pipWindowRef.current = null;
+    setPipTarget(null);
+    setPipError('');
+    pipWindow?.close();
+  };
+
+  const openPictureInPicture = async () => {
+    if (disabled) return;
+
+    if (pipWindowRef.current) {
+      pipWindowRef.current.focus();
+      return;
+    }
+
+    const documentPictureInPicture = window.documentPictureInPicture;
+    if (!documentPictureInPicture?.requestWindow) {
+      setPipError('Picture-in-picture is not supported in this browser.');
+      return;
+    }
+
+    setPipError('');
+
+    let pipWindow = null;
+
+    try {
+      pipWindow = await documentPictureInPicture.requestWindow({
+        width: PIP_WIDTH,
+        height: PIP_HEIGHT,
+      });
+
+      pipWindowRef.current = pipWindow;
+
+      const pipDocument = pipWindow.document;
+      pipDocument.title = 'Nostalgic Tunes Picture-in-picture';
+      const base = pipDocument.createElement('base');
+      base.setAttribute('href', document.baseURI);
+      pipDocument.head.appendChild(base);
+      pipDocument.documentElement.style.height = '100%';
+      pipDocument.body.style.height = '100%';
+      pipDocument.body.style.margin = '0';
+      pipDocument.body.style.overflow = 'hidden';
+      pipDocument.body.style.backgroundColor = '#0a0a0a';
+
+      copyPipStyles(pipWindow);
+
+      const container = pipDocument.createElement('div');
+      container.style.height = '100%';
+      container.style.width = '100%';
+      pipDocument.body.appendChild(container);
+
+      pipWindow.addEventListener('pagehide', () => {
+        if (pipWindowRef.current === pipWindow) pipWindowRef.current = null;
+        setPipTarget(currentTarget => (currentTarget === container ? null : currentTarget));
+      }, { once: true });
+
+      setPipTarget(container);
+    } catch {
+      pipWindow?.close();
+      pipWindowRef.current = null;
+      setPipTarget(null);
+      setPipError('Could not open picture-in-picture. The browser may not allow it.');
+    }
+  };
+
+  useEffect(() => () => {
+    pipWindowRef.current?.close();
+    pipWindowRef.current = null;
+  }, []);
+
+  return (
+    <>
+      <IconButton
+        label="Open picture-in-picture"
+        onClick={openPictureInPicture}
+        disabled={disabled}
+        active={Boolean(pipTarget)}
+        aria-pressed={Boolean(pipTarget)}
+      >
+        <MdPictureInPicture size={18} />
+      </IconButton>
+
+      {pipTarget ? createPortal(
+        <MiniPlayerCard
+          currentTrack={currentTrack}
+          playlist={playlist}
+          isPlaying={isPlaying}
+          isBuffering={isBuffering}
+          currentTime={currentTime}
+          duration={duration}
+          formatPlaybackTime={formatTime}
+          togglePlay={togglePlay}
+          next={next}
+          previous={previous}
+          onClose={closePictureInPicture}
+        />,
+        pipTarget
+      ) : null}
+
+      {pipError ? (
+        <p
+          className="fixed bottom-28 right-3 z-[66] max-w-sm rounded-xl border border-ink-700 bg-ink-900 px-3 py-2 text-xs text-slate-300 shadow-xl"
+          role="status"
+        >
+          {pipError}
+        </p>
+      ) : null}
+    </>
+  );
+};
+
+export default PictureInPictureButton;
