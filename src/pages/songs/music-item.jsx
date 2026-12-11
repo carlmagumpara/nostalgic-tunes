@@ -51,36 +51,45 @@ function MusicItem({
     }
   };
 
+  const playSong = () => {
+    if (isCurrent) {
+      if (!isPlaying) togglePlay();
+    } else if (onSelect && index !== null) {
+      onSelect(item, index);
+    }
+  };
+
+  const handleDoubleClick = event => {
+    const interactiveTarget = event.target instanceof Element
+      ? event.target.closest('button, a, input, label')
+      : null;
+
+    if (interactiveTarget && interactiveTarget !== event.currentTarget) return;
+    playSong();
+  };
+
   return (
     <div
       ref={setNodeRef}
       style={style}
       {...attributes}
       {...listeners}
-      className={`flex cursor-grab items-center justify-between gap-3 rounded-xl border px-2.5 py-2.5 transition duration-150 active:cursor-grabbing ${
+      onDoubleClick={handleDoubleClick}
+      className={`group flex cursor-grab items-center justify-between gap-3 rounded-xl border px-2.5 py-2.5 transition duration-150 active:cursor-grabbing ${
         isCurrent
           ? 'border-ink-600 bg-ink-800'
           : 'border-transparent hover:border-ink-800 hover:bg-ink-900'
       }`}
     >
       <div className="flex min-w-0 items-center gap-3">
-        {selectable ? (
-          <span
-            className="flex shrink-0 items-center"
-            {...pauseInteraction}
-            onPointerDown={event => event.stopPropagation()}
-            onClick={event => event.stopPropagation()}
-            onKeyDown={event => event.stopPropagation()}
-          >
-            <input
-              type="checkbox"
-              className="h-4 w-4 cursor-pointer rounded border-ink-600 bg-ink-800 accent-brand-300"
-              checked={selected}
-              aria-label={`Select ${item.title}`}
-              onChange={() => onToggleSelect?.(item)}
-            />
-          </span>
-        ) : null}
+        <IconButton
+          label={isCurrent && isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
+          {...pauseInteraction}
+          onClick={action}
+          className="bg-ink-800 text-slate-200 hover:bg-white hover:text-black"
+        >
+          {isCurrent && isPlaying ? <FaPause size={17} /> : <FaPlay size={17} />}
+        </IconButton>
         <img
           className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-ink-700"
           src={item.artUrl || item.picture}
@@ -111,18 +120,28 @@ function MusicItem({
             danger
             {...pauseInteraction}
             onClick={onRemove}
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           >
             <FaTrash size={15} />
           </IconButton>
         ) : null}
-        <IconButton
-          label={isCurrent && isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
-          {...pauseInteraction}
-          onClick={action}
-          className="bg-ink-800 text-slate-200 hover:bg-white hover:text-black"
-        >
-          {isCurrent && isPlaying ? <FaPause size={17} /> : <FaPlay size={17} />}
-        </IconButton>
+        {selectable ? (
+          <span
+            className="flex shrink-0 items-center"
+            {...pauseInteraction}
+            onPointerDown={event => event.stopPropagation()}
+            onClick={event => event.stopPropagation()}
+            onKeyDown={event => event.stopPropagation()}
+          >
+            <input
+              type="checkbox"
+              className="h-4 w-4 cursor-pointer rounded border-ink-600 bg-ink-800 accent-brand-300"
+              checked={selected}
+              aria-label={`Select ${item.title}`}
+              onChange={() => onToggleSelect?.(item)}
+            />
+          </span>
+        ) : null}
       </div>
     </div>
   );

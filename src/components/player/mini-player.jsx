@@ -66,7 +66,15 @@ const MiniPlayerCard = ({
 
   return (
     <aside aria-label="Picture-in-picture miniplayer" className="relative h-full w-full overflow-hidden bg-ink-900 text-white">
-      <div className="relative p-3">
+      <img
+        src={artwork}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div aria-hidden="true" className="absolute inset-0 bg-black/60" />
+
+      <div className="relative z-10 p-3">
         <IconButton
           label="Close picture-in-picture"
           onClick={onClose}
@@ -123,7 +131,7 @@ const MiniPlayerCard = ({
         </div>
       </div>
 
-      <div className="px-3 pb-3">
+      <div className="relative z-10 px-3 pb-3">
         <div
           role="progressbar"
           aria-label="Playback progress"
