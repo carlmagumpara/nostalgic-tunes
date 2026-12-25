@@ -2,29 +2,26 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from 'src/App';
-import { AuthProvider } from 'src/context/auth';
+import { CloudProvider } from 'src/context/cloud';
+import { LibraryProvider } from 'src/context/library';
 import { ToastProvider } from 'src/context/toast';
 import { ConfirmProvider } from 'src/shared/confirm';
 import 'src/index.css';
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
 
 const root = createRoot(document.getElementById('root'));
 
 root.render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <ToastProvider>
-          <ConfirmProvider>
-            <App />
-          </ConfirmProvider>
-        </ToastProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <ConfirmProvider>
+          <CloudProvider>
+            <LibraryProvider>
+              <App />
+            </LibraryProvider>
+          </CloudProvider>
+        </ConfirmProvider>
+      </ToastProvider>
     </BrowserRouter>
   </StrictMode>
 );

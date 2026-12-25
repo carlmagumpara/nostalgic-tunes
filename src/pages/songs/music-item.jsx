@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { FaPause, FaPlay, FaTrash } from 'react-icons/fa';
+import { FaHeart, FaPause, FaPlay, FaRegHeart, FaTrash } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useMusicPlayer } from 'src/context/music-player';
 import IconButton from 'src/components/ui/IconButton';
+import ProviderBadge from 'src/components/songs/provider-badge';
+import logo from 'src/assets/logo.png';
 
 function MusicItem({
   index = null,
@@ -12,9 +14,11 @@ function MusicItem({
   onSelect,
   fromPlaylist = false,
   onRemove = null,
+  removeLabel = 'Remove from library',
   selectable = false,
   selected = false,
   onToggleSelect = null,
+  onToggleFavorite = null,
 }) {
   const { currentTrack, isPlaying, togglePlay, formatTime } = useMusicPlayer();
   const [interacting, setInteracting] = useState(false);
@@ -28,7 +32,7 @@ function MusicItem({
     transition,
   } = useSortable({
     id: item.id,
-    disabled: isCurrent || interacting,
+    disabled: !fromPlaylist || isCurrent || interacting,
     data: { item },
   });
 
@@ -75,7 +79,9 @@ function MusicItem({
       {...attributes}
       {...listeners}
       onDoubleClick={handleDoubleClick}
-      className={`group flex cursor-grab items-center justify-between gap-3 rounded-xl border px-2.5 py-2.5 transition duration-150 active:cursor-grabbing ${
+      className={`group flex items-center justify-between gap-3 rounded-xl border px-2.5 py-2.5 transition duration-150 ${
+        fromPlaylist ? 'cursor-grab active:cursor-grabbing' : ''
+      } ${
         isCurrent
           ? 'border-ink-600 bg-ink-800'
           : 'border-transparent hover:border-ink-800 hover:bg-ink-900'
@@ -92,13 +98,13 @@ function MusicItem({
         </IconButton>
         <img
           className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-ink-700"
-          src={item.artUrl || item.picture}
+          src={item.artwork || logo}
           alt=""
-          onError={event => { event.currentTarget.style.visibility = 'hidden'; }}
         />
         <div className="min-w-0">
-          <p className={`truncate text-sm font-medium ${isCurrent ? 'text-white' : 'text-slate-100'}`}>
-            {item.title}
+          <p className={`flex min-w-0 items-center gap-2 text-sm font-medium ${isCurrent ? 'text-white' : 'text-slate-100'}`}>
+            <span className="truncate">{item.title}</span>
+            <ProviderBadge provider={item.provider} className="hidden sm:inline-flex" />
           </p>
           <p {...pauseInteraction} className="truncate text-xs text-slate-400">
             <Link className="transition hover:text-white" to={`/search/artist/${encodeURIComponent(item.artist || '')}`}>
@@ -114,9 +120,20 @@ function MusicItem({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
+        {onToggleFavorite ? (
+          <IconButton
+            label={item.favorite ? `Unfavorite ${item.title}` : `Favorite ${item.title}`}
+            active={Boolean(item.favorite)}
+            {...pauseInteraction}
+            onClick={() => onToggleFavorite(item)}
+            className={item.favorite ? 'text-white' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}
+          >
+            {item.favorite ? <FaHeart size={14} /> : <FaRegHeart size={14} />}
+          </IconButton>
+        ) : null}
         {onRemove ? (
           <IconButton
-            label={fromPlaylist ? `Remove ${item.title} from queue` : `Delete ${item.title}`}
+            label={fromPlaylist ? `Remove ${item.title} from list` : `${removeLabel}: ${item.title}`}
             danger
             {...pauseInteraction}
             onClick={onRemove}

@@ -8,8 +8,8 @@ function LogoLoader() {
         <img src={logo} alt="" className="h-20 w-20 rounded-2xl object-cover ring-1 ring-ink-700" />
         <FaSpinner className="absolute -bottom-2 -right-2 animate-spin text-2xl text-brand-300" />
       </div>
-      <p className="text-sm font-medium text-slate-300">Loading your library...</p>
-      <p className="mt-1 text-xs text-slate-500">Fetching tracks from Vercel Blob</p>
+      <p className="text-sm font-medium text-slate-300">Opening your library...</p>
+      <p className="mt-1 text-xs text-slate-500">Reading your library from this browser</p>
     </div>
   );
 }

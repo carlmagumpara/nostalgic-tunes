@@ -1,98 +1,190 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { createTracks, deleteTrack, getConfig, getTracks } from 'src/api/library';
-import { preloadMediaFiles, uncacheMediaFiles } from 'src/utils/media-cache';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { getAll, putAll, removeAll } from 'src/lib/db';
+import { addUnique, removeId } from 'src/lib/playlists';
 
-const Context = createContext();
+const Context = createContext(null);
 
-const mediaUrls = track => [
-  track?.streamUrl || track?.fileUrl,
-  track?.artUrl || track?.picture,
-].filter(Boolean);
+const newId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 export const LibraryProvider = ({ children }) => {
   const [tracks, setTracks] = useState([]);
+  const [playlists, setPlaylists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [blobAccess, setBlobAccess] = useState('private');
+
+  const tracksRef = useRef([]);
+  const playlistsRef = useRef([]);
+
+  const commitTracks = useCallback(next => {
+    tracksRef.current = next;
+    setTracks(next);
+  }, []);
+
+  const commitPlaylists = useCallback(next => {
+    playlistsRef.current = next;
+    setPlaylists(next);
+  }, []);
 
   useEffect(() => {
-    getConfig()
-      .then(data => {
-        if (data.access === 'public' || data.access === 'private') {
-          setBlobAccess(data.access);
-        }
+    let active = true;
+
+    Promise.all([getAll('songs'), getAll('playlists')])
+      .then(([songs, lists]) => {
+        if (!active) return;
+        commitTracks(songs);
+        commitPlaylists(lists);
       })
-      .catch(() => {});
-  }, []);
+      .catch(err => {
+        if (active) setError(err?.message || 'Could not open your library storage.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  const refresh = useCallback(async () => {
-    try {
-      const data = await getTracks();
-      setTracks(data.tracks || []);
-      setError(null);
-      return data.tracks || [];
-    } catch (err) {
-      setError(err.message || 'Unable to load your library');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [commitTracks, commitPlaylists]);
 
-  useEffect(() => {
-    refresh().catch(() => {});
-  }, [refresh]);
+  /** Adds songs or refreshes existing ones, keeping favorites and play history. */
+  const addSongs = useCallback(async incoming => {
+    const existing = new Map(tracksRef.current.map(track => [track.id, track]));
 
-  // Warm the media cache after the library is loaded so playback and cover
-  // art (including the tab favicon) don't have to hit the network later.
-  useEffect(() => {
-    if (loading || !tracks.length) return undefined;
+    const merged = incoming.map(song => {
+      const previous = existing.get(song.id);
+      if (!previous) return song;
 
-    const urls = tracks.flatMap(mediaUrls);
-    const timer = setTimeout(() => {
-      preloadMediaFiles(urls).catch(() => {});
-    }, 500);
+      return {
+        ...song,
+        dateAdded: previous.dateAdded,
+        favorite: previous.favorite,
+        lastPlayedAt: previous.lastPlayedAt,
+        playCount: previous.playCount,
+        duration: previous.duration || song.duration,
+      };
+    });
 
-    return () => clearTimeout(timer);
-  }, [tracks, loading]);
+    await putAll('songs', merged);
 
-  const addTracks = useCallback(async items => {
-    const data = await createTracks(items);
-    const incoming = data.tracks || [];
-    const incomingIds = new Set(incoming.map(track => track.id));
-    const replaced = tracks.filter(track => incomingIds.has(track.id));
-
-    setTracks(previous => [
-      ...previous.filter(track => !incomingIds.has(track.id)),
-      ...incoming,
+    const incomingIds = new Set(merged.map(song => song.id));
+    commitTracks([
+      ...tracksRef.current.filter(track => !incomingIds.has(track.id)),
+      ...merged,
     ]);
 
-    if (replaced.length) {
-      uncacheMediaFiles(replaced.flatMap(mediaUrls)).catch(() => {});
-    }
+    return merged.length;
+  }, [commitTracks]);
 
-    return incoming;
-  }, [tracks]);
+  const updateTrack = useCallback(async (id, patch) => {
+    const current = tracksRef.current.find(track => track.id === id);
+    if (!current) return;
 
+    const updated = { ...current, ...patch };
+    commitTracks(tracksRef.current.map(track => (track.id === id ? updated : track)));
+    await putAll('songs', [updated]);
+  }, [commitTracks]);
+
+  const recordPlay = useCallback(id => {
+    const current = tracksRef.current.find(track => track.id === id);
+    if (!current) return Promise.resolve();
+
+    return updateTrack(id, {
+      lastPlayedAt: Date.now(),
+      playCount: (current.playCount || 0) + 1,
+    });
+  }, [updateTrack]);
+
+  const toggleFavorite = useCallback(id => {
+    const current = tracksRef.current.find(track => track.id === id);
+    if (!current) return Promise.resolve();
+
+    return updateTrack(id, { favorite: !current.favorite });
+  }, [updateTrack]);
+
+  /** Removes songs from the library only. Files in cloud storage are never touched. */
   const removeTracks = useCallback(async ids => {
     const idList = [...new Set(ids)].filter(Boolean);
     if (!idList.length) return;
+
     const idSet = new Set(idList);
-    const removed = tracks.filter(item => idSet.has(item.id));
-    await Promise.all(idList.map(id => deleteTrack(id)));
-    setTracks(previous => previous.filter(item => !idSet.has(item.id)));
-    if (removed.length) uncacheMediaFiles(removed.flatMap(mediaUrls)).catch(() => {});
-  }, [tracks]);
+    await removeAll('songs', idList);
+    commitTracks(tracksRef.current.filter(track => !idSet.has(track.id)));
 
-  const removeTrack = useCallback(async id => {
-    await removeTracks([id]);
-  }, [removeTracks]);
+    const changed = playlistsRef.current
+      .filter(list => list.trackIds.some(id => idSet.has(id)))
+      .map(list => ({ ...list, trackIds: list.trackIds.filter(id => !idSet.has(id)), updatedAt: Date.now() }));
 
-  return (
-    <Context.Provider value={{ tracks, loading, error, refresh, addTracks, removeTrack, removeTracks, blobAccess }}>
-      {children}
-    </Context.Provider>
-  );
+    if (changed.length) {
+      await putAll('playlists', changed);
+      const changedIds = new Map(changed.map(list => [list.id, list]));
+      commitPlaylists(playlistsRef.current.map(list => changedIds.get(list.id) || list));
+    }
+  }, [commitTracks, commitPlaylists]);
+
+  const updatePlaylist = useCallback(async (id, change) => {
+    const current = playlistsRef.current.find(list => list.id === id);
+    if (!current) return;
+
+    const updated = { ...current, ...change(current), updatedAt: Date.now() };
+    commitPlaylists(playlistsRef.current.map(list => (list.id === id ? updated : list)));
+    await putAll('playlists', [updated]);
+  }, [commitPlaylists]);
+
+  const createPlaylist = useCallback(async name => {
+    const playlist = {
+      id: newId(),
+      name: name.trim(),
+      trackIds: [],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+
+    await putAll('playlists', [playlist]);
+    commitPlaylists([...playlistsRef.current, playlist]);
+    return playlist.id;
+  }, [commitPlaylists]);
+
+  const renamePlaylist = useCallback((id, name) => updatePlaylist(id, () => ({ name: name.trim() })), [updatePlaylist]);
+
+  const deletePlaylist = useCallback(async id => {
+    await removeAll('playlists', [id]);
+    commitPlaylists(playlistsRef.current.filter(list => list.id !== id));
+  }, [commitPlaylists]);
+
+  const addToPlaylist = useCallback((id, trackIds) => updatePlaylist(id, list => ({
+    trackIds: addUnique(list.trackIds, trackIds),
+  })), [updatePlaylist]);
+
+  const removeFromPlaylist = useCallback((id, trackId) => updatePlaylist(id, list => ({
+    trackIds: removeId(list.trackIds, trackId),
+  })), [updatePlaylist]);
+
+  const reorderPlaylist = useCallback((id, trackIds) => updatePlaylist(id, () => ({ trackIds })), [updatePlaylist]);
+
+  const value = useMemo(() => ({
+    tracks,
+    playlists,
+    loading,
+    error,
+    addSongs,
+    updateTrack,
+    recordPlay,
+    toggleFavorite,
+    removeTracks,
+    removeTrack: id => removeTracks([id]),
+    createPlaylist,
+    renamePlaylist,
+    deletePlaylist,
+    addToPlaylist,
+    removeFromPlaylist,
+    reorderPlaylist,
+  }), [
+    tracks, playlists, loading, error, addSongs, updateTrack, recordPlay, toggleFavorite,
+    removeTracks, createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist,
+    removeFromPlaylist, reorderPlaylist,
+  ]);
+
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 };
 
 export const useLibrary = () => useContext(Context) || {};

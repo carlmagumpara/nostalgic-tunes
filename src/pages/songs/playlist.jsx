@@ -17,7 +17,7 @@ import {
 import { useMusicPlayer } from 'src/context/music-player';
 import MusicItem from './music-item';
 
-function Playlist({ data = [], onIndexChanged = null, onRemove = null }) {
+function Playlist({ data = [], onIndexChanged = null, onRemove = null, onPlay = null, removeLabel }) {
   const { playAt } = useMusicPlayer();
   const [items, setItems] = useState(data);
   const [activeItem, setActiveItem] = useState(null);
@@ -62,7 +62,8 @@ function Playlist({ data = [], onIndexChanged = null, onRemove = null }) {
               index={index}
               item={item}
               fromPlaylist
-              onSelect={(selected, position) => playAt(position)}
+              removeLabel={removeLabel}
+              onSelect={(selected, position) => (onPlay ? onPlay(position) : playAt(position))}
               onRemove={onRemove ? () => onRemove(item.id) : null}
             />
           ))}

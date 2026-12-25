@@ -1,30 +1,32 @@
-import { useMemo, useState } from 'react';
-import { useAuth } from 'src/context/auth';
+import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
-  FaGuitar,
-  FaHdd,
+  FaCloud,
+  FaCog,
+  FaGoogleDrive,
+  FaHeart,
+  FaHistory,
+  FaHome,
+  FaListUl,
   FaMusic,
-  FaRecordVinyl,
-  FaSignOutAlt,
-  FaUpload,
-  FaUsers,
 } from 'react-icons/fa';
 import logo from 'src/assets/logo.png';
 import { useLibrary } from 'src/context/library';
 import { MusicPlayerProvider } from 'src/context/music-player';
+import { useCloud } from 'src/context/cloud';
 import Button from 'src/components/ui/Button';
 import Card from 'src/components/ui/Card';
-import Modal from 'src/components/ui/Modal';
-import { formatBytes } from 'src/utils/audio';
+import CloudBrowser from 'src/components/cloud/cloud-browser';
 import LogoLoader from 'src/shared/logo-loader';
-import MusicUploader from 'src/pages/songs/music-uploader';
 
 const LINKS = [
-  { to: '/', label: 'All Songs', icon: FaMusic },
-  { to: '/albums', label: 'Albums', icon: FaRecordVinyl },
-  { to: '/artists', label: 'Artists', icon: FaUsers },
-  { to: '/genres', label: 'Genres', icon: FaGuitar },
+  { to: '/', label: 'Home', icon: FaHome, end: true },
+  { to: '/library', label: 'Your Library', shortLabel: 'Library', icon: FaMusic },
+  { to: '/playlists', label: 'Playlists', icon: FaListUl },
+  { to: '/favorites', label: 'Favorites', icon: FaHeart },
+  { to: '/recent', label: 'Recently Played', shortLabel: 'Recent', icon: FaHistory },
+  { to: '/cloud', label: 'Cloud Storage', shortLabel: 'Cloud', icon: FaCloud },
+  { to: '/settings', label: 'Settings', icon: FaCog },
 ];
 
 const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
@@ -33,26 +35,17 @@ const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-
     : 'text-slate-400 hover:bg-ink-900 hover:text-white'
 }`;
 
-/** Per-user storage quota: 5 GB. */
-const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024 * 1024;
-
-/** Total bytes of storage consumed by a user's tracks. */
-const storageConsumedBytes = tracks => tracks.reduce((total, track) => {
-  const size = Number(track?.fileSize);
-  return Number.isFinite(size) && size > 0 ? total + size : total;
-}, 0);
+const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
+  isActive ? 'bg-ink-800 text-white' : 'text-slate-400 hover:text-white'
+}`;
 
 function Wrapper() {
-  const { tracks, loading, error, refresh } = useLibrary();
-  const { user, logout } = useAuth();
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const { tracks, loading, error } = useLibrary();
+  const cloud = useCloud();
+  const [importOpen, setImportOpen] = useState(false);
 
-  // Total storage consumed by this user across their uploaded tracks.
-  const storageUsedBytes = useMemo(() => storageConsumedBytes(tracks), [tracks]);
-
-  const mobileLinkClass = ({ isActive }) => `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-    isActive ? 'bg-ink-800 text-white' : 'text-slate-400 hover:text-white'
-  }`;
+  const openImport = () => setImportOpen(true);
+  const closeImport = () => setImportOpen(false);
 
   return (
     <MusicPlayerProvider>
@@ -70,42 +63,27 @@ function Wrapper() {
                 <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
                 {tracks.length} song{tracks.length === 1 ? '' : 's'}
               </span>
-              <span
-                className="hidden items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 sm:flex"
-                title={`Storage consumed: ${formatBytes(storageUsedBytes)} of ${formatBytes(STORAGE_LIMIT_BYTES)} (5 GB per user)`}
-              >
-                <FaHdd size={12} className="text-slate-300" />
-                {formatBytes(storageUsedBytes)} used / {formatBytes(STORAGE_LIMIT_BYTES)}
-              </span>
-              <Button size="sm" onClick={() => setUploadOpen(true)}>
-                <FaUpload size={14} />
-                <span className="hidden sm:inline">Upload</span>
-              </Button>
-              {user ? (
+              {cloud?.connected ? (
                 <span
-                  className="hidden max-w-[10rem] truncate rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 md:inline"
-                  title={user.email || user.name || ''}
+                  className="hidden items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 md:flex"
+                  title={cloud.sessionActive ? 'Google Drive is connected' : 'Reconnect Google Drive to play'}
                 >
-                  {user.name || user.email || user.nickname || 'Signed in'}
+                  <FaGoogleDrive size={12} className={cloud.sessionActive ? 'text-slate-300' : 'text-slate-600'} />
+                  {cloud.sessionActive ? 'Drive connected' : 'Reconnect Drive'}
                 </span>
               ) : null}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => logout()}
-                title="Sign out"
-              >
-                <FaSignOutAlt size={14} />
-                <span className="hidden sm:inline">Sign out</span>
+              <Button size="sm" onClick={openImport}>
+                <FaGoogleDrive size={14} />
+                <span className="hidden sm:inline">Add music</span>
               </Button>
             </div>
           </div>
         </header>
 
         <nav className="nt-scrollbar fixed inset-x-0 top-16 z-30 flex h-14 items-center gap-1 overflow-x-auto border-b border-ink-800 bg-ink-950 px-3 lg:hidden">
-          {LINKS.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={mobileLinkClass}>
-              <Icon size={14} /> {label}
+          {LINKS.map(({ to, label, shortLabel, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={mobileLinkClass}>
+              <Icon size={14} /> {shortLabel || label}
             </NavLink>
           ))}
         </nav>
@@ -114,8 +92,8 @@ function Wrapper() {
           <aside className="nt-scrollbar sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-ink-800 px-4 py-6 pb-36 lg:flex">
             <p className="px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Library</p>
             <nav className="flex flex-col gap-1">
-              {LINKS.map(({ to, label, icon: Icon }) => (
-                <NavLink key={to} to={to} end={to === '/'} className={linkClass}>
+              {LINKS.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end} className={linkClass}>
                   <Icon size={16} /> {label}
                 </NavLink>
               ))}
@@ -124,7 +102,7 @@ function Wrapper() {
               <p className="text-xs font-medium text-slate-300">Your collection</p>
               <p className="mt-1 text-2xl font-semibold text-white">{tracks.length}</p>
               <p className="text-xs text-slate-500">
-                {tracks.length === 1 ? 'song' : 'songs'} stored in Vercel Blob
+                {tracks.length === 1 ? 'song' : 'songs'} from cloud storage
               </p>
             </Card>
           </aside>
@@ -134,29 +112,19 @@ function Wrapper() {
               {loading ? <LogoLoader /> : null}
               {!loading && error ? (
                 <Card className="mx-auto max-w-lg p-6 text-center">
-                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-800 text-slate-300">
-                    <FaMusic size={22} />
-                  </div>
-                  <h1 className="text-base font-semibold text-white">Could not load your library</h1>
+                  <h1 className="text-base font-semibold text-white">Could not open your library</h1>
                   <p className="mt-2 text-sm text-slate-400">{error}</p>
-                  <Button className="mt-5" variant="outline" onClick={() => refresh().catch(() => {})}>
-                    Try again
+                  <Button className="mt-5" variant="outline" onClick={() => window.location.reload()}>
+                    Reload
                   </Button>
                 </Card>
               ) : null}
-              {!loading && !error ? <Outlet /> : null}
+              {!loading && !error ? <Outlet context={{ openImport }} /> : null}
             </div>
           </main>
         </div>
 
-        <Modal
-          open={uploadOpen}
-          onClose={() => setUploadOpen(false)}
-          title="Upload music"
-          size="xl"
-        >
-          <MusicUploader handleClose={() => setUploadOpen(false)} />
-        </Modal>
+        <CloudBrowser open={importOpen} onClose={closeImport} />
       </div>
     </MusicPlayerProvider>
   );

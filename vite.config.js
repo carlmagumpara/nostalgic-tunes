@@ -1,21 +1,14 @@
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { blobApiDevServer } from './server/vite-plugin.js';
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
-
-  // Server-side config shared by the dev API middleware and client config route.
-  if (env.BLOB_ACCESS) process.env.BLOB_ACCESS = env.BLOB_ACCESS;
-
+export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
-      blobApiDevServer({ token: env.BLOB_READ_WRITE_TOKEN }),
     ],
     resolve: {
       alias: {

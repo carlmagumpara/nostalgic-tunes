@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { FaGuitar, FaPlay, FaRecordVinyl, FaUsers } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import Card from 'src/components/ui/Card';
+import LibraryTabs from 'src/components/library-tabs';
+import logo from 'src/assets/logo.png';
 import EmptyState from 'src/components/ui/EmptyState';
 import { useLibrary } from 'src/context/library';
 import { useMusicPlayer } from 'src/context/music-player';
@@ -30,6 +32,8 @@ function GroupList({ field, heading, showArtwork = true }) {
   }, [tracks, field]);
 
   return (
+    <>
+    <LibraryTabs />
     <Card className="p-4 sm:p-6">
       <div className="mb-5 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink-800 text-brand-300 ring-1 ring-ink-700">
@@ -37,7 +41,7 @@ function GroupList({ field, heading, showArtwork = true }) {
         </div>
         <div>
           <h1 className="text-lg font-semibold text-white">{heading}</h1>
-          <p className="text-xs text-slate-500">Your collection, grouped</p>
+          <p className="text-xs text-slate-500">Grouped from your library</p>
         </div>
         <span className="ml-auto rounded-full bg-ink-800 px-3 py-1 text-xs font-medium text-slate-300 ring-1 ring-ink-700">
           {groups.length}
@@ -55,7 +59,7 @@ function GroupList({ field, heading, showArtwork = true }) {
                 {showArtwork ? (
                   <img
                     className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-ink-700"
-                    src={items[0]?.artUrl || items[0]?.picture}
+                    src={items[0]?.artwork || logo}
                     alt=""
                   />
                 ) : (
@@ -92,10 +96,11 @@ function GroupList({ field, heading, showArtwork = true }) {
         <EmptyState
           icon={Icon}
           title={`No ${heading.toLowerCase()} yet`}
-          description="Upload a track to see your collection here."
+          description="Add music from cloud storage to see your collection here."
         />
       )}
     </Card>
+    </>
   );
 }
 

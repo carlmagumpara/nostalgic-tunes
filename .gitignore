@@ -12,11 +12,10 @@ dist
 dist-ssr
 *.local
 
-# Environment / deployment
+# Environment
 .env
 .env.local
 .env.*.local
-.vercel
 
 # Editor directories and files
 .vscode/*
