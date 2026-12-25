@@ -57,10 +57,10 @@ const MiniPlayerCard = ({
   const progress = safeDuration > 0
     ? clamp((safeCurrentTime / safeDuration) * 100, 0, 100)
     : 0;
-  const artwork = currentTrack?.artUrl || currentTrack?.picture || logo;
+  const artwork = currentTrack?.artwork || logo;
   const artistLine = currentTrack
     ? [currentTrack.artist, currentTrack.album].filter(Boolean).join(' · ') || 'Unknown artist'
-    : 'Upload a song to start listening';
+    : 'Add music from cloud storage to start listening';
   const canControl = Boolean(currentTrack);
   const formatTime = typeof formatPlaybackTime === 'function' ? formatPlaybackTime : formatTimeValue;
 

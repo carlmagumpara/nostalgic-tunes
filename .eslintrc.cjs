@@ -21,7 +21,7 @@ module.exports = {
   },
   overrides: [
     {
-      files: ['vite.config.js', 'server/**/*.js', 'api/**/*.js'],
+      files: ['vite.config.js'],
       env: { node: true, es2022: true },
     },
     {

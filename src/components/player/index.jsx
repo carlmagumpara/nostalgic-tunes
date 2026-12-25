@@ -55,8 +55,18 @@ const Player = () => {
   return (
     <>
       {error ? (
-        <div className="fixed inset-x-3 bottom-28 z-[65] mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-2.5 text-sm text-slate-100">
-          <span className="flex-1">{error}</span>
+        <div role="alert" className="fixed inset-x-3 bottom-28 z-[65] mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-2.5 text-sm text-slate-100">
+          <span className="min-w-0 flex-1">{error.message}</span>
+          {error.retry ? (
+            <button type="button" onClick={error.retry} className="rounded-lg bg-ink-800 px-3 py-1 text-xs font-medium text-white ring-1 ring-ink-600 hover:bg-ink-700">
+              Retry
+            </button>
+          ) : null}
+          {error.skip ? (
+            <button type="button" onClick={error.skip} className="rounded-lg bg-ink-800 px-3 py-1 text-xs font-medium text-white ring-1 ring-ink-600 hover:bg-ink-700">
+              Skip
+            </button>
+          ) : null}
           <button type="button" aria-label="Dismiss error" onClick={clearError} className="opacity-70 hover:opacity-100">
             <FaTimes size={15} />
           </button>
@@ -88,7 +98,7 @@ const Player = () => {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-ink-800 ring-1 ring-ink-700">
-              <img src={currentTrack?.artUrl || currentTrack?.picture || logo} alt="" className="h-full w-full object-cover" />
+              <img src={currentTrack?.artwork || logo} alt="" className="h-full w-full object-cover" />
               {isBuffering && currentTrack ? (
                 <span className="absolute inset-0 flex items-center justify-center bg-black text-white">
                   <FaSpinner className="animate-spin" size={18} />
@@ -102,7 +112,7 @@ const Player = () => {
               <p className="truncate text-xs text-slate-400">
                 {currentTrack
                   ? [currentTrack.artist, currentTrack.album].filter(Boolean).join(' · ')
-                  : 'Upload a song to start listening'}
+                  : 'Add music from cloud storage to start listening'}
               </p>
             </div>
           </div>

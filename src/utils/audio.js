@@ -21,31 +21,3 @@ export const formatBytes = bytes => {
 
   return `${size.toFixed(exponent === 0 ? 0 : 1)} ${units[exponent]}`;
 };
-
-export const extensionForMimeType = mimeType => ({
-  'audio/mpeg': 'mp3',
-  'audio/mp3': 'mp3',
-  'audio/x-m4a': 'm4a',
-  'audio/mp4': 'm4a',
-  'audio/x-mp4': 'm4a',
-  'video/mp4': 'mp4',
-  'audio/wav': 'wav',
-  'audio/x-wav': 'wav',
-  'audio/aac': 'aac',
-  'audio/ogg': 'ogg',
-}[mimeType] || 'mp3');
-
-const AUDIO_EXTENSIONS = new Set(['mp3', 'm4a', 'mp4', 'wav', 'aac', 'ogg']);
-
-/** Preserves the uploaded filename's extension when it is a supported one. */
-export const audioExtension = file => {
-  const fromName = String(file?.name || '').split('.').pop().toLowerCase();
-  return AUDIO_EXTENSIONS.has(fromName) ? fromName : extensionForMimeType(file?.type);
-};
-
-export const extensionForImageType = mimeType => ({
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-}[mimeType] || 'png');
