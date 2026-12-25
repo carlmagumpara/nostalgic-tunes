@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaCloud, FaGoogleDrive } from 'react-icons/fa';
+import { FaCloud, FaDropbox, FaGoogleDrive } from 'react-icons/fa';
 import { useOutletContext } from 'react-router-dom';
 import Button from 'src/components/ui/Button';
 import Card from 'src/components/ui/Card';
@@ -9,7 +9,7 @@ import { useToast } from 'src/context/toast';
 import { useConfirm } from 'src/shared/confirm';
 import { PROVIDERS } from 'src/providers/registry';
 
-const ICONS = { 'google-drive': FaGoogleDrive };
+const ICONS = { 'google-drive': FaGoogleDrive, dropbox: FaDropbox };
 
 const StatusPill = ({ tone, children }) => (
   <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${
@@ -28,7 +28,8 @@ function CloudStorage() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
-  const driveSongs = tracks.filter(track => track.provider === 'google-drive');
+  const providerIds = PROVIDERS.filter(provider => provider.status === 'available').map(provider => provider.id);
+  const cloudSongs = tracks.filter(track => providerIds.includes(track.provider));
 
   const run = async (action, success) => {
     setBusy(true);
@@ -42,14 +43,14 @@ function CloudStorage() {
     }
   };
 
-  const disconnect = async () => {
+  const disconnect = async (provider, connection) => {
     const confirmed = await confirm({
-      title: 'Disconnect Google Drive',
-      confirmation: 'Revoke access and sign out of Google Drive. Songs already in your library stay, but you will need to reconnect to play them.',
+      title: `Disconnect ${provider.name}`,
+      confirmation: `Revoke access and sign out of ${provider.name}. Songs already in your library stay, but you will need to reconnect to play them.`,
       confirmButtonText: 'Disconnect',
     });
     if (!confirmed) return;
-    run(() => cloud.disconnectGoogleDrive(), 'Google Drive disconnected');
+    run(() => connection.disconnect(), `${provider.name} disconnected`);
   };
 
   return (
@@ -64,7 +65,8 @@ function CloudStorage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {PROVIDERS.map(provider => {
           const Icon = ICONS[provider.id] || FaCloud;
-          const isDrive = provider.id === 'google-drive';
+          const connection = cloud.providers[provider.id];
+          const available = provider.status === 'available' && connection;
 
           return (
             <Card key={provider.id} className="flex flex-col gap-4 p-5">
@@ -75,18 +77,18 @@ function CloudStorage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-sm font-semibold text-white">{provider.name}</h2>
-                    {isDrive ? (
-                      cloud.connected
-                        ? <StatusPill tone="good">{cloud.sessionActive ? 'Connected' : 'Reconnect to play'}</StatusPill>
+                    {available ? (
+                      connection.connected
+                        ? <StatusPill tone="good">{connection.sessionActive ? 'Connected' : 'Reconnect to play'}</StatusPill>
                         : <StatusPill>Not connected</StatusPill>
                     ) : (
                       <StatusPill>Coming soon</StatusPill>
                     )}
                   </div>
-                  {isDrive ? (
+                  {available ? (
                     <p className="mt-1 text-xs text-slate-400">
-                      {cloud.connected
-                        ? `Signed in as ${cloud.account?.email || cloud.account?.name || 'a Google account'}. Read-only access to audio files.`
+                      {connection.connected
+                        ? `Signed in as ${connection.account?.email || connection.account?.name || `a ${provider.name} account`}. Read-only access to audio files.`
                         : 'Read-only access to the audio files you choose. Nothing is uploaded.'}
                     </p>
                   ) : (
@@ -95,37 +97,37 @@ function CloudStorage() {
                 </div>
               </div>
 
-              {isDrive ? (
+              {available ? (
                 <>
-                  {!cloud.configured ? (
+                  {!connection.configured ? (
                     <p className="rounded-xl border border-ink-700 bg-ink-950 p-3 text-xs text-slate-300">
-                      Google Drive is not configured. Set <code className="text-white">VITE_GOOGLE_CLIENT_ID</code> and reload. See the README for setup.
+                      {provider.name} is not configured. Set <code className="text-white">{provider.setupVar}</code> and reload. See the README for setup.
                     </p>
                   ) : null}
 
                   <div className="mt-auto flex flex-wrap gap-2">
-                    {!cloud.connected ? (
+                    {!connection.connected ? (
                       <Button
                         loading={busy}
-                        disabled={!cloud.configured || !cloud.ready}
-                        onClick={() => run(() => cloud.connectGoogleDrive(), 'Google Drive connected')}
+                        disabled={!connection.configured || !cloud.ready}
+                        onClick={() => run(() => connection.connect(), `${provider.name} connected`)}
                       >
-                        <FaGoogleDrive size={14} />
-                        Connect Google Drive
+                        <Icon size={14} />
+                        Connect {provider.name}
                       </Button>
                     ) : (
                       <>
                         <Button onClick={openImport} disabled={!openImport}>Browse and add music</Button>
-                        {!cloud.sessionActive ? (
+                        {!connection.sessionActive ? (
                           <Button
                             variant="outline"
                             loading={busy}
-                            onClick={() => run(() => cloud.reconnectGoogleDrive(), 'Google Drive reconnected')}
+                            onClick={() => run(() => connection.reconnect(), `${provider.name} reconnected`)}
                           >
                             Reconnect
                           </Button>
                         ) : null}
-                        <Button variant="ghost" onClick={disconnect} disabled={busy}>Disconnect</Button>
+                        <Button variant="ghost" onClick={() => disconnect(provider, connection)} disabled={busy}>Disconnect</Button>
                       </>
                     )}
                   </div>
@@ -143,10 +145,10 @@ function CloudStorage() {
       <Card className="p-5">
         <h2 className="text-sm font-semibold text-white">Songs from cloud storage</h2>
         <p className="mt-1 text-xs text-slate-400">
-          {driveSongs.length} Google Drive song{driveSongs.length === 1 ? '' : 's'} in your library.
+          {cloudSongs.length} cloud song{cloudSongs.length === 1 ? '' : 's'} in your library.
           Removing songs here only removes them from this app.
         </p>
-        {driveSongs.length ? (
+        {cloudSongs.length ? (
           <Button
             className="mt-4"
             size="sm"
@@ -154,15 +156,15 @@ function CloudStorage() {
             disabled={busy}
             onClick={async () => {
               const confirmed = await confirm({
-                title: 'Remove Google Drive songs',
-                confirmation: `Remove ${driveSongs.length} song${driveSongs.length === 1 ? '' : 's'} from your library? The files in Google Drive are not deleted.`,
+                title: 'Remove cloud songs',
+                confirmation: `Remove ${cloudSongs.length} song${cloudSongs.length === 1 ? '' : 's'} from your library? The files in cloud storage are not deleted.`,
                 confirmButtonText: 'Remove',
               });
               if (!confirmed) return;
-              run(() => removeTracks(driveSongs.map(track => track.id)), 'Google Drive songs removed from library');
+              run(() => removeTracks(cloudSongs.map(track => track.id)), 'Cloud songs removed from library');
             }}
           >
-            Remove all Google Drive songs
+            Remove all cloud songs
           </Button>
         ) : null}
       </Card>

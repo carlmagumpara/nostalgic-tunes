@@ -45,3 +45,11 @@ test('prefers Drive metadata, then embedded tags, then the file name', () => {
   assert.equal(song.duration, 185);
   assert.equal(song.artwork, 'data:image/jpeg;base64,xx');
 });
+
+test('tags a song with the provider it came from', () => {
+  const song = songFromDriveFile(file, { providerId: 'dropbox' });
+
+  assert.equal(song.id, 'dropbox:file-1');
+  assert.equal(song.provider, 'dropbox');
+  assert.equal(song.providerFileId, 'file-1');
+});

@@ -1,16 +1,16 @@
 export const stripExtension = name => String(name || 'Untitled').replace(/\.[^.]+$/, '');
 
 /**
- * Builds a library record that references a Drive file. Nothing about the
- * audio itself is stored. Metadata priority: Drive's own audio metadata,
- * then embedded ID3/MP4 tags, then the file name.
+ * Builds a library record that references a cloud file. Nothing about the
+ * audio itself is stored. Metadata priority: the provider's own audio metadata
+ * (Drive only), then embedded ID3/MP4 tags, then the file name.
  */
-export const songFromDriveFile = (file, { accountEmail = '', tags = {}, importedAt = Date.now() } = {}) => {
+export const songFromDriveFile = (file, { providerId = 'google-drive', accountEmail = '', tags = {}, importedAt = Date.now() } = {}) => {
   const meta = file.audioMediaMetadata || {};
 
   return {
-    id: `google-drive:${file.id}`,
-    provider: 'google-drive',
+    id: `${providerId}:${file.id}`,
+    provider: providerId,
     providerFileId: file.id,
     accountEmail,
     fileName: file.name,

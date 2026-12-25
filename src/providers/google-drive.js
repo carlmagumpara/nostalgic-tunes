@@ -1,16 +1,11 @@
 import { FILE_FIELDS, METADATA_FIELDS, childrenQuery, isAudioFile, searchQuery } from '../lib/drive-query.js';
+import { CloudProviderError } from './errors.js';
+
+export { CloudProviderError };
 
 const API = 'https://www.googleapis.com/drive/v3';
 const PAGE_SIZE = 200;
 const HEADER_BYTES = 2 * 1024 * 1024;
-
-export class CloudProviderError extends Error {
-  constructor(message, code) {
-    super(message);
-    this.name = 'CloudProviderError';
-    this.code = code;
-  }
-}
 
 const detailsFrom = async response => {
   const body = await response.clone().json().catch(() => null);

@@ -56,9 +56,10 @@ function Home() {
   };
 
   const providerStatus = id => {
-    if (id !== 'google-drive') return 'Coming soon';
-    if (!cloud?.configured) return 'Not configured';
-    return cloud.connected ? (cloud.sessionActive ? 'Connected' : 'Reconnect to play') : 'Not connected';
+    const connection = cloud?.providers?.[id];
+    if (!connection) return 'Coming soon';
+    if (!connection.configured) return 'Not configured';
+    return connection.connected ? (connection.sessionActive ? 'Connected' : 'Reconnect to play') : 'Not connected';
   };
 
   if (!tracks.length) {

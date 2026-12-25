@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FaArrowLeft, FaFolder, FaGoogleDrive, FaPlay, FaSearch, FaStop } from 'react-icons/fa';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FaArrowLeft, FaDropbox, FaFolder, FaGoogleDrive, FaPlay, FaSearch, FaStop } from 'react-icons/fa';
 import Button from 'src/components/ui/Button';
 import Modal from 'src/components/ui/Modal';
 import Spinner from 'src/components/ui/Spinner';
@@ -12,12 +12,26 @@ import { mapLimit } from 'src/lib/concurrency';
 import { buildDriveSong } from 'src/lib/import';
 import { formatBytes } from 'src/utils/audio';
 
-const ROOT = { id: 'root', name: 'My Drive' };
+const LABELS = {
+  'google-drive': {
+    name: 'Google Drive',
+    icon: FaGoogleDrive,
+    setupVar: 'VITE_GOOGLE_CLIENT_ID',
+    root: { id: 'root', name: 'My Drive' },
+    consent: 'Sign in with Google and grant read-only access. The app reads your audio files and never uploads or changes them.',
+  },
+  dropbox: {
+    name: 'Dropbox',
+    icon: FaDropbox,
+    setupVar: 'VITE_DROPBOX_APP_KEY',
+    root: { id: 'root', name: 'Dropbox' },
+    consent: 'Sign in with Dropbox and grant read-only access. You will be redirected to Dropbox and back. The app reads your audio files and never uploads or changes them.',
+  },
+};
+
 const RECONNECT_CODES = new Set(['expired', 'not-connected', 'denied', 'auth', 'cancelled', 'blocked']);
 const SEARCH_DELAY_MS = 350;
 const IMPORT_CONCURRENCY = 3;
-
-const songIdFor = fileId => `google-drive:${fileId}`;
 
 const revokePreview = urlRef => {
   if (urlRef.current) {
@@ -28,11 +42,32 @@ const revokePreview = urlRef => {
 
 const CloudBrowser = ({ open, onClose }) => {
   const cloud = useCloud();
+  const [chosen, setChosen] = useState(null);
+  const providerId = chosen || (cloud.providers.dropbox.connected && !cloud.providers['google-drive'].connected
+    ? 'dropbox'
+    : 'google-drive');
+
+  return (
+    <ProviderBrowser
+      key={providerId}
+      providerId={providerId}
+      onSwitch={setChosen}
+      open={open}
+      onClose={onClose}
+    />
+  );
+};
+
+const ProviderBrowser = ({ providerId, onSwitch, open, onClose }) => {
+  const cloud = useCloud();
   const { tracks, addSongs } = useLibrary();
   const toast = useToast();
-  const { drive, connected, configured, account } = cloud;
+  const labels = LABELS[providerId];
+  const current = cloud.providers[providerId];
+  const { provider: api, connected, configured, account } = current;
+  const Icon = labels.icon;
 
-  const [crumbs, setCrumbs] = useState([ROOT]);
+  const [crumbs, setCrumbs] = useState([labels.root]);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [files, setFiles] = useState([]);
@@ -47,6 +82,7 @@ const CloudBrowser = ({ open, onClose }) => {
   const previewUrlRef = useRef(null);
 
   const folderId = crumbs[crumbs.length - 1].id;
+  const songIdFor = useCallback(fileId => `${providerId}:${fileId}`, [providerId]);
   const libraryIds = useMemo(() => new Set(tracks.map(track => track.id)), [tracks]);
 
   useEffect(() => {
@@ -62,8 +98,8 @@ const CloudBrowser = ({ open, onClose }) => {
     setError(null);
 
     const request = debouncedQuery
-      ? drive.searchFiles(debouncedQuery)
-      : drive.listChildren(folderId);
+      ? api.searchFiles(debouncedQuery)
+      : api.listChildren(folderId);
 
     request
       .then(list => {
@@ -82,7 +118,7 @@ const CloudBrowser = ({ open, onClose }) => {
     return () => {
       active = false;
     };
-  }, [open, connected, folderId, debouncedQuery, drive, reloadKey]);
+  }, [open, connected, folderId, debouncedQuery, api, reloadKey]);
 
   // Stop any preview and release its memory when the modal closes or unmounts.
   useEffect(() => {
@@ -91,9 +127,9 @@ const CloudBrowser = ({ open, onClose }) => {
       setPreview(null);
       setSelected(new Map());
       setQuery('');
-      setCrumbs([ROOT]);
+      setCrumbs([labels.root]);
     }
-  }, [open]);
+  }, [open, labels.root]);
 
   useEffect(() => () => revokePreview(previewUrlRef), []);
 
@@ -138,7 +174,7 @@ const CloudBrowser = ({ open, onClose }) => {
     setPreviewingId(file.id);
 
     try {
-      const url = await drive.getPlaybackSource(file.id);
+      const url = await api.getPlaybackSource(file.id);
       previewUrlRef.current = url;
       setPreview({ id: file.id, name: file.name, url });
     } catch (err) {
@@ -151,10 +187,10 @@ const CloudBrowser = ({ open, onClose }) => {
   const connect = async () => {
     setConnecting(true);
     try {
-      await cloud.connectGoogleDrive();
+      await current.connect();
       setReloadKey(key => key + 1);
     } catch (err) {
-      toast?.error(err.message || 'Could not connect Google Drive.');
+      toast?.error(err.message || `Could not connect ${labels.name}.`);
     } finally {
       setConnecting(false);
     }
@@ -163,7 +199,7 @@ const CloudBrowser = ({ open, onClose }) => {
   const reconnect = async () => {
     setConnecting(true);
     try {
-      await cloud.reconnectGoogleDrive();
+      await current.reconnect();
       setReloadKey(key => key + 1);
     } catch (err) {
       setError(err);
@@ -182,7 +218,12 @@ const CloudBrowser = ({ open, onClose }) => {
 
     try {
       await mapLimit(picks, IMPORT_CONCURRENCY, async file => {
-        const song = await buildDriveSong({ drive, file, accountEmail: account?.email || '' });
+        const song = await buildDriveSong({
+          drive: api,
+          file,
+          accountEmail: account?.email || '',
+          providerId,
+        });
         songs.push(song);
         setImporting({ done: songs.length, total: picks.length });
       });
@@ -207,7 +248,7 @@ const CloudBrowser = ({ open, onClose }) => {
 
   const selectableFiles = useMemo(
     () => visibleFiles.filter(file => !isFolder(file) && !libraryIds.has(songIdFor(file.id))),
-    [visibleFiles, libraryIds]
+    [visibleFiles, libraryIds, songIdFor]
   );
   const selectableInView = selectableFiles.filter(file => selected.has(file.id)).length;
   const allInViewSelected = selectableFiles.length > 0 && selectableInView === selectableFiles.length;
@@ -232,21 +273,18 @@ const CloudBrowser = ({ open, onClose }) => {
     if (!configured) {
       return (
         <StatusPanel
-          title="Google Drive is not configured"
-          message="Set VITE_GOOGLE_CLIENT_ID in your environment and reload the app. See the README for setup steps."
+          title={`${labels.name} is not configured`}
+          message={`Set ${labels.setupVar} in your environment and reload the app. See the README for setup steps.`}
         />
       );
     }
 
     if (!connected) {
       return (
-        <StatusPanel
-          title="Connect Google Drive"
-          message="Sign in with Google and grant read-only access. The app reads your audio files and never uploads or changes them."
-        >
+        <StatusPanel title={`Connect ${labels.name}`} message={labels.consent}>
           <Button loading={connecting} onClick={connect}>
-            <FaGoogleDrive size={15} />
-            Connect Google Drive
+            <Icon size={15} />
+            Connect {labels.name}
           </Button>
         </StatusPanel>
       );
@@ -255,7 +293,7 @@ const CloudBrowser = ({ open, onClose }) => {
     if (showReconnect) {
       return (
         <StatusPanel
-          title={error.code === 'denied' ? 'Permission denied' : 'Google Drive needs you to reconnect'}
+          title={error.code === 'denied' ? 'Permission denied' : `${labels.name} needs you to reconnect`}
           message={error.message}
         >
           <div className="flex flex-wrap justify-center gap-2">
@@ -304,7 +342,7 @@ const CloudBrowser = ({ open, onClose }) => {
         {loading ? (
           <div className="flex items-center justify-center gap-3 py-16 text-sm text-slate-400" role="status">
             <Spinner className="text-xl text-brand-300" />
-            Loading from Google Drive...
+            Loading from {labels.name}...
           </div>
         ) : error ? (
           <StatusPanel title="Could not load files" message={error.message || 'Something went wrong.'}>
@@ -362,14 +400,14 @@ const CloudBrowser = ({ open, onClose }) => {
       onClose={() => {
         if (!importing) onClose();
       }}
-      title="Add music from Google Drive"
+      title={`Add music from ${labels.name}`}
       size="xl"
       footer={connected && !showReconnect ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-400" role="status">
             {importing
               ? `Importing ${importing.done} of ${importing.total}...`
-              : `${pickedCount} selected${pickedCount ? ` · ${formatBytes(selectedBytes)}` : ''}. Files stay in Google Drive.`}
+              : `${pickedCount} selected${pickedCount ? ` · ${formatBytes(selectedBytes)}` : ''}. Files stay in ${labels.name}.`}
           </p>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose} disabled={Boolean(importing)}>Cancel</Button>
@@ -384,6 +422,24 @@ const CloudBrowser = ({ open, onClose }) => {
         </div>
       )}
     >
+      <div role="tablist" aria-label="Cloud provider" className="mb-4 flex gap-2">
+        {Object.keys(LABELS).map(id => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === providerId}
+            disabled={Boolean(importing)}
+            onClick={() => onSwitch(id)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
+              id === providerId ? 'bg-ink-700 text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            {LABELS[id].name}
+          </button>
+        ))}
+      </div>
+
       {connected ? (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -397,7 +453,7 @@ const CloudBrowser = ({ open, onClose }) => {
               className="w-full rounded-xl border border-ink-700 bg-ink-950 py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-slate-400"
             />
           </div>
-          <ProviderBadge provider="google-drive" />
+          <ProviderBadge provider={providerId} />
         </div>
       ) : null}
 

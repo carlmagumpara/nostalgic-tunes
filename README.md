@@ -1,28 +1,28 @@
 # Nostalgic Tunes
 
-A cloud music player. Connect Google Drive, pick the audio files you want, and listen. Nothing is uploaded to the app and no backend is required. The app is a static site that runs entirely in the browser.
+A cloud music player. Connect Google Drive or Dropbox, pick the audio files you want, and listen. Nothing is uploaded to the app and no backend is required. The app is a static site that runs entirely in the browser.
 
 ## Features
 
-- **Google Drive** as a source: browse folders, search audio by file name, multi-select, and preview files.
-- **Import by reference.** Songs are stored as references to Drive files, along with metadata and cover art pulled from the file's header. The audio is never copied or stored.
-- **Library** with list and grid views, search, sorting, favorites, and removal from the library (the Drive file is never touched).
+- **Google Drive and Dropbox** as sources: browse folders, search audio by file name, multi-select, and preview files. Each provider is connected separately.
+- **Import by reference.** Songs are stored as references to cloud files, along with metadata and cover art pulled from the file's header. The audio is never copied or stored.
+- **Library** with list and grid views, search, sorting, favorites, and removal from the library (the cloud file is never touched).
 - **Playlists** with create, rename, delete, drag-to-reorder, play all, and shuffle. Playlists hold song IDs, not audio.
 - **Queue**, recently played history, shuffle, repeat (off / all / one), playback speed, volume, Media Session controls, and keyboard shortcuts.
 - **Dark UI** with responsive layouts for desktop and mobile.
-- Dropbox and OneDrive are listed as **coming soon**. They are not implemented.
+- OneDrive is listed as **coming soon**. It is not implemented.
 
 ## Requirements
 
 - Node.js 22+ (Vite 8 requires Node 20.19+)
 - npm 10+
-- A Google Cloud project with an OAuth client ID (see below)
+- A Google Cloud project with an OAuth client ID, and/or a Dropbox app key (see below)
 
 ## Quick start
 
 ```bash
 npm install
-cp .env.example .env.local   # then set VITE_GOOGLE_CLIENT_ID
+cp .env.example .env.local   # then set VITE_GOOGLE_CLIENT_ID and/or VITE_DROPBOX_APP_KEY
 npm run dev                  # http://localhost:5173
 ```
 
@@ -46,15 +46,33 @@ The client ID is public, and it is meant to be shipped to the browser. **There i
 - The app requests only `drive.readonly`. It can read files and folders, and it can never write, delete, or share them.
 - `drive.readonly` is a **restricted** scope. While the OAuth app is in *Testing*, it works only for listed test users, and Google shows an "unverified app" warning. Before opening it to the public, submit the app for Google's verification, which includes a security assessment.
 
+## Dropbox setup
+
+1. Open the [Dropbox App Console](https://www.dropbox.com/developers/apps) and create an app with the **Scoped access** API and **Full Dropbox** access.
+2. **Permissions:** enable `files.metadata.read`, `files.content.read`, and `account_info.read`, then click *Submit*. These are read-only scopes.
+3. **Redirect URI:** under *Settings → OAuth 2 → Redirect URIs*, add every origin the app runs on with a trailing slash, for example `http://localhost:5173/` and `https://your-domain.example/`. Sign-in redirects to Dropbox and back to this URI.
+4. Copy the **App key** into `.env.local` as `VITE_DROPBOX_APP_KEY=...`. Restart `npm run dev`, or rebuild for production.
+
+The app key is public. Dropbox uses PKCE, so **there is no client secret** in this app.
+
+### Dropbox token handling
+
+- Sign-in uses OAuth2 Authorization Code with PKCE and requests offline access. The browser is redirected to Dropbox and returned to the app's root URL, where the code is exchanged for tokens.
+- The refresh token is saved in IndexedDB with the account record, so the app stays connected across reloads. The short-lived access token (about four hours) is kept in memory and renewed with the refresh token. If Dropbox rejects the refresh token, the saved token is cleared and you are asked to reconnect. Network errors do not clear it.
+- Google Drive issues no refresh token in this flow. The access token (about one hour) is kept in `sessionStorage`, so a page refresh in the same tab keeps you connected until it expires. Closing the tab clears it. After expiry, the app requests a new token silently, using your saved email as a hint. Browsers may block that popup if it is not triggered by a click, in which case you reconnect once from Settings.
+- The PKCE verifier and state live in `sessionStorage` only for the duration of the redirect.
+
 ## How it works
 
 | Area | Implementation |
 | --- | --- |
 | Google sign-in | Google Identity Services token model (`accounts.google.com/gsi/client`), with no backend |
-| Access token | Kept in memory only, about one hour. Refreshed silently when possible, otherwise the user is asked to reconnect |
-| Persisted data | IndexedDB (`nostalgic-tunes`): songs, playlists, and the connected account's name and email. No tokens are stored |
+| Dropbox sign-in | OAuth2 Authorization Code with PKCE (`src/providers/dropbox-auth.js`), redirect flow, no backend or client secret |
+| Access token | Kept in memory only. Google: about one hour, refreshed silently when possible. Dropbox: about four hours, refreshed with the in-memory refresh token |
+| Persisted data | IndexedDB (`nostalgic-tunes`): songs, playlists, and each connected account's name and email. No tokens are stored |
 | Drive access | `src/providers/google-drive.js`: `listChildren`, `searchFiles`, `getFileMetadata`, `readHeader`, `getPlaybackSource`, `getAccount` |
-| Provider registry | `src/providers/registry.js` lists providers and their status |
+| Dropbox access | `src/providers/dropbox.js`: the same adapter methods, using the Dropbox API (`files/list_folder`, `files/search_v2`, `files/download`, `users/get_current_account`) |
+| Provider registry | `src/providers/registry.js` lists providers, their status, and the env variable each one needs |
 | Playback | The full file is downloaded with the bearer token into an in-memory object URL, which is revoked when the track changes |
 | Queue and library state | Track IDs only. The queue is restored against the library on reload |
 
@@ -71,7 +89,7 @@ The client ID is public, and it is meant to be shipped to the browser. **There i
 ## Data and privacy
 
 - Your library is stored **only in this browser** (IndexedDB). There are no accounts and no server-side storage. Clearing site data removes the library and playlists. Connecting a different browser or device starts with an empty library.
-- Disconnecting Google Drive revokes the app's access and keeps the songs in your library. Playing them again requires reconnecting. *Settings* and *Cloud Storage* can remove Drive songs from the library.
+- Disconnecting Google Drive or Dropbox revokes the app's access and keeps the songs in your library. Playing them again requires reconnecting. *Cloud Storage* can remove cloud songs from the library.
 
 ## Keyboard shortcuts
 
@@ -107,11 +125,11 @@ The app is a static site, deployed to **Cloudflare Workers** with static assets.
 
 ```bash
 npx wrangler login          # first time only
-npm run build               # bakes VITE_GOOGLE_CLIENT_ID from .env.local into dist/
+npm run build               # bakes VITE_GOOGLE_CLIENT_ID and VITE_DROPBOX_APP_KEY from .env.local into dist/
 npx wrangler deploy
 ```
 
-`VITE_GOOGLE_CLIENT_ID` is read at build time, so rebuild after changing it.
+`VITE_GOOGLE_CLIENT_ID` and `VITE_DROPBOX_APP_KEY` are read at build time, so rebuild after changing them.
 
 ### Authorize the origin with Google
 
@@ -123,7 +141,7 @@ Every origin the app runs on must be listed in the OAuth client's **Authorized J
 
 ### Custom domain
 
-Add a custom domain in the Cloudflare dashboard (*Workers & Pages → nostalgic-tunes → Settings → Domains & Routes*), then add it to the OAuth origins.
+Add a custom domain in the Cloudflare dashboard (*Workers & Pages → nostalgic-tunes → Settings → Domains & Routes*), then add it to the OAuth origins and to the Dropbox redirect URIs (as `https://your-domain/`).
 
 ### Other hosts
 
@@ -133,8 +151,8 @@ The output in `dist/` works on any static host (Netlify, Cloudflare Pages, GitHu
 
 ```
 src/
-  context/        cloud (Drive connection), library (songs + playlists), music-player
-  providers/      google-drive adapter and provider registry
+  context/        cloud (Drive and Dropbox connections), library (songs + playlists), music-player
+  providers/      google-drive and dropbox adapters, Dropbox PKCE auth, error types, provider registry
   lib/            IndexedDB wrapper, Drive query helpers, song builder, tag reader, concurrency
   components/     cloud browser, player, song cards, playlist dialog, UI primitives
   pages/          home, library, playlists, favorites, recent, cloud, settings
@@ -143,7 +161,10 @@ tests/            node:test unit tests for helpers, the Drive adapter, and playl
 
 ## Known limitations
 
-- Only Google Drive is implemented. Dropbox and OneDrive are placeholders.
+- Google Drive and Dropbox are implemented. OneDrive is a placeholder.
+- Refresh tokens are stored in browser IndexedDB, so anyone with access to this browser profile can use the saved Dropbox connection. Disconnect Dropbox on shared computers.
+- Google's silent reconnect after the one-hour token expires can be blocked by the browser's popup blocker. In that case reconnect once from Settings.
+- Dropbox's Range support on downloads and browser CORS for `Range` and `Dropbox-API-Arg` have not been verified against a live account. If tags stop loading, check the browser console for a blocked preflight.
 - Playback is full-file, not streamed. Large files take longer to start.
 - Library data is per browser. There is no sync between devices.
 - Drive's restricted scope needs Google verification before public release.

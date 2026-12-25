@@ -2,10 +2,10 @@ import { readEmbeddedTags } from './tags.js';
 import { songFromDriveFile } from './songs.js';
 
 /**
- * Turns a Drive file into a library song. Only the first chunk of the file is
+ * Turns a cloud file into a library song. Only the first chunk of the file is
  * read (for embedded tags and cover art). The audio itself is never stored.
  */
-export const buildDriveSong = async ({ drive, file, accountEmail }) => {
+export const buildDriveSong = async ({ drive, file, accountEmail, providerId = 'google-drive' }) => {
   let details = file;
 
   try {
@@ -24,5 +24,5 @@ export const buildDriveSong = async ({ drive, file, accountEmail }) => {
     if (error?.code === 'expired' || error?.code === 'not-connected') throw error;
   }
 
-  return songFromDriveFile(details, { accountEmail, tags });
+  return songFromDriveFile(details, { providerId, accountEmail, tags });
 };
