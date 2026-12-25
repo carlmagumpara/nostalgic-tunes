@@ -1,28 +1,27 @@
 # Nostalgic Tunes
 
-A cloud music player. Connect Google Drive or Dropbox, pick the audio files you want, and listen. Nothing is uploaded to the app and no backend is required. The app is a static site that runs entirely in the browser.
+A cloud music player. Connect Google Drive, Dropbox, or OneDrive, pick the audio files you want, and listen. Nothing is uploaded to the app and no backend is required. The app is a static site that runs entirely in the browser.
 
 ## Features
 
-- **Google Drive and Dropbox** as sources: browse folders, search audio by file name, multi-select, and preview files. Each provider is connected separately.
+- **Google Drive, Dropbox, and OneDrive** as sources: browse folders, search audio by file name, multi-select, and preview files. Each provider is connected separately.
 - **Import by reference.** Songs are stored as references to cloud files, along with metadata and cover art pulled from the file's header. The audio is never copied or stored.
 - **Library** with list and grid views, search, sorting, favorites, and removal from the library (the cloud file is never touched).
 - **Playlists** with create, rename, delete, drag-to-reorder, play all, and shuffle. Playlists hold song IDs, not audio.
 - **Queue**, recently played history, shuffle, repeat (off / all / one), playback speed, volume, Media Session controls, and keyboard shortcuts.
 - **Dark UI** with responsive layouts for desktop and mobile.
-- OneDrive is listed as **coming soon**. It is not implemented.
 
 ## Requirements
 
 - Node.js 22+ (Vite 8 requires Node 20.19+)
 - npm 10+
-- A Google Cloud project with an OAuth client ID, and/or a Dropbox app key (see below)
+- A Google Cloud project with an OAuth client ID, a Dropbox app key, and/or a Microsoft Entra app client ID for OneDrive (see below)
 
 ## Quick start
 
 ```bash
 npm install
-cp .env.example .env.local   # then set VITE_GOOGLE_CLIENT_ID and/or VITE_DROPBOX_APP_KEY
+cp .env.example .env.local   # then set VITE_GOOGLE_CLIENT_ID, VITE_DROPBOX_APP_KEY, and/or VITE_ONEDRIVE_CLIENT_ID
 npm run dev                  # http://localhost:5173
 ```
 
@@ -55,6 +54,23 @@ The client ID is public, and it is meant to be shipped to the browser. **There i
 
 The app key is public. Dropbox uses PKCE, so **there is no client secret** in this app.
 
+## OneDrive setup
+
+1. Open the [Microsoft Entra admin center](https://entra.microsoft.com/) and go to *Identity → Applications → App registrations → New registration*.
+2. **Supported account types:** choose *Accounts in any organizational directory and personal Microsoft accounts* (this matches the `common` endpoint the app uses).
+3. **Redirect URI:** choose platform **Single-page application (SPA)** and add every origin the app runs on with a trailing slash, for example `http://localhost:5173/` and `https://your-domain.example/`.
+4. **API permissions:** add the Microsoft Graph delegated permissions `Files.Read`, `User.Read`, and `offline_access`. These are read-only, apart from `offline_access`, which allows a refresh token. Admin consent is not needed for personal accounts.
+5. Copy the **Application (client) ID** into `.env.local` as `VITE_ONEDRIVE_CLIENT_ID=...`. Restart `npm run dev`, or rebuild for production.
+
+The client ID is public. OneDrive uses PKCE with the SPA platform, so **there is no client secret** in this app.
+
+### OneDrive token handling
+
+- Sign-in uses OAuth2 Authorization Code with PKCE, with a full-page redirect to Microsoft and back to the app's root URL.
+- Microsoft rotates refresh tokens. When a new one is returned, the saved copy is updated.
+- Microsoft limits refresh tokens for single-page apps. If you do not use the app for a while, the saved connection can expire, and the app asks you to reconnect.
+- Disconnecting clears the saved connection in this browser. Microsoft provides no token revocation endpoint for single-page apps, so the grant remains in your Microsoft account. You can remove it at [account.live.com/consent/Manage](https://account.live.com/consent/Manage) (personal) or in *My Apps* (work or school).
+
 ### Dropbox token handling
 
 - Sign-in uses OAuth2 Authorization Code with PKCE and requests offline access. The browser is redirected to Dropbox and returned to the app's root URL, where the code is exchanged for tokens.
@@ -68,8 +84,10 @@ The app key is public. Dropbox uses PKCE, so **there is no client secret** in th
 | --- | --- |
 | Google sign-in | Google Identity Services token model (`accounts.google.com/gsi/client`), with no backend |
 | Dropbox sign-in | OAuth2 Authorization Code with PKCE (`src/providers/dropbox-auth.js`), redirect flow, no backend or client secret |
-| Access token | Kept in memory only. Google: about one hour, refreshed silently when possible. Dropbox: about four hours, refreshed with the in-memory refresh token |
-| Persisted data | IndexedDB (`nostalgic-tunes`): songs, playlists, and each connected account's name and email. No tokens are stored |
+| OneDrive sign-in | OAuth2 Authorization Code with PKCE against Microsoft identity platform (`src/providers/onedrive-auth.js`), redirect flow, no backend or client secret |
+| Access token | Kept in memory only. Google: about one hour, refreshed silently when possible. Dropbox: about four hours, refreshed with the in-memory refresh token. OneDrive: about one hour, refreshed with the in-memory refresh token |
+| Persisted data | IndexedDB (`nostalgic-tunes`): songs, playlists, and each connected account's name and email. Dropbox and OneDrive refresh tokens are also stored, so those connections survive a reload |
+| OneDrive access | `src/providers/onedrive.js`: the same adapter methods, using Microsoft Graph (`/me/drive/root/children`, `/me/drive/root/search`, `/me/drive/items/{id}/content`, `/me`) |
 | Drive access | `src/providers/google-drive.js`: `listChildren`, `searchFiles`, `getFileMetadata`, `readHeader`, `getPlaybackSource`, `getAccount` |
 | Dropbox access | `src/providers/dropbox.js`: the same adapter methods, using the Dropbox API (`files/list_folder`, `files/search_v2`, `files/download`, `users/get_current_account`) |
 | Provider registry | `src/providers/registry.js` lists providers, their status, and the env variable each one needs |
@@ -125,11 +143,11 @@ The app is a static site, deployed to **Cloudflare Workers** with static assets.
 
 ```bash
 npx wrangler login          # first time only
-npm run build               # bakes VITE_GOOGLE_CLIENT_ID and VITE_DROPBOX_APP_KEY from .env.local into dist/
+npm run build               # bakes VITE_GOOGLE_CLIENT_ID, VITE_DROPBOX_APP_KEY, and VITE_ONEDRIVE_CLIENT_ID from .env.local into dist/
 npx wrangler deploy
 ```
 
-`VITE_GOOGLE_CLIENT_ID` and `VITE_DROPBOX_APP_KEY` are read at build time, so rebuild after changing them.
+`VITE_GOOGLE_CLIENT_ID`, `VITE_DROPBOX_APP_KEY`, and `VITE_ONEDRIVE_CLIENT_ID` are read at build time, so rebuild after changing them.
 
 ### Authorize the origin with Google
 
@@ -141,7 +159,7 @@ Every origin the app runs on must be listed in the OAuth client's **Authorized J
 
 ### Custom domain
 
-Add a custom domain in the Cloudflare dashboard (*Workers & Pages → nostalgic-tunes → Settings → Domains & Routes*), then add it to the OAuth origins and to the Dropbox redirect URIs (as `https://your-domain/`).
+Add a custom domain in the Cloudflare dashboard (*Workers & Pages → nostalgic-tunes → Settings → Domains & Routes*), then add it to the OAuth origins, to the Dropbox redirect URIs (as `https://your-domain/`), and to the OneDrive SPA redirect URIs (as `https://your-domain/`).
 
 ### Other hosts
 
@@ -152,7 +170,7 @@ The output in `dist/` works on any static host (Netlify, Cloudflare Pages, GitHu
 ```
 src/
   context/        cloud (Drive and Dropbox connections), library (songs + playlists), music-player
-  providers/      google-drive and dropbox adapters, Dropbox PKCE auth, error types, provider registry
+  providers/      google-drive, dropbox, and onedrive adapters, Dropbox and OneDrive PKCE auth, shared PKCE helpers, error types, provider registry
   lib/            IndexedDB wrapper, Drive query helpers, song builder, tag reader, concurrency
   components/     cloud browser, player, song cards, playlist dialog, UI primitives
   pages/          home, library, playlists, favorites, recent, cloud, settings
@@ -161,8 +179,10 @@ tests/            node:test unit tests for helpers, the Drive adapter, and playl
 
 ## Known limitations
 
-- Google Drive and Dropbox are implemented. OneDrive is a placeholder.
-- Refresh tokens are stored in browser IndexedDB, so anyone with access to this browser profile can use the saved Dropbox connection. Disconnect Dropbox on shared computers.
+- Google Drive, Dropbox, and OneDrive are implemented.
+- Refresh tokens are stored in browser IndexedDB, so anyone with access to this browser profile can use the saved Dropbox or OneDrive connection. Disconnect them on shared computers.
+- OneDrive disconnect is local only. The grant stays in the Microsoft account until you remove it there (see OneDrive setup).
+- OneDrive playback and tag reading go through Graph's `/content` endpoint, which redirects to a pre-authenticated download URL. Browser CORS for that redirect and for `Range` requests has not been verified against a live Microsoft account. If playback or tags fail, check the browser console for a blocked request.
 - Google's silent reconnect after the one-hour token expires can be blocked by the browser's popup blocker. In that case reconnect once from Settings.
 - Dropbox's Range support on downloads and browser CORS for `Range` and `Dropbox-API-Arg` have not been verified against a live account. If tags stop loading, check the browser console for a blocked preflight.
 - Playback is full-file, not streamed. Large files take longer to start.

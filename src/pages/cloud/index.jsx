@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaCloud, FaDropbox, FaGoogleDrive } from 'react-icons/fa';
+import { FaCloud, FaDropbox, FaGoogleDrive, FaMicrosoft } from 'react-icons/fa';
 import { useOutletContext } from 'react-router-dom';
 import Button from 'src/components/ui/Button';
 import Card from 'src/components/ui/Card';
@@ -9,7 +9,7 @@ import { useToast } from 'src/context/toast';
 import { useConfirm } from 'src/shared/confirm';
 import { PROVIDERS } from 'src/providers/registry';
 
-const ICONS = { 'google-drive': FaGoogleDrive, dropbox: FaDropbox };
+const ICONS = { 'google-drive': FaGoogleDrive, dropbox: FaDropbox, onedrive: FaMicrosoft };
 
 const StatusPill = ({ tone, children }) => (
   <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${
@@ -46,7 +46,7 @@ function CloudStorage() {
   const disconnect = async (provider, connection) => {
     const confirmed = await confirm({
       title: `Disconnect ${provider.name}`,
-      confirmation: `Revoke access and sign out of ${provider.name}. Songs already in your library stay, but you will need to reconnect to play them.`,
+      confirmation: `Sign out of ${provider.name} and remove the saved connection from this browser. Songs already in your library stay, but you will need to reconnect to play them.`,
       confirmButtonText: 'Disconnect',
     });
     if (!confirmed) return;

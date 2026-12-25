@@ -9,20 +9,26 @@ import {
   randomToken,
   refreshDropboxToken,
 } from 'src/providers/dropbox-auth';
+import { createOneDriveProvider } from 'src/providers/onedrive';
+import {
+  buildAuthorizeUrl as buildOneDriveAuthorizeUrl,
+  exchangeOneDriveCode,
+  refreshOneDriveToken,
+} from 'src/providers/onedrive-auth';
 import { getMeta, removeMeta, setMeta } from 'src/lib/db';
 import { useToast } from 'src/context/toast';
 
 /**
  * Browser-only cloud connections. There is no backend and no client secret.
- * Each connected account's name, email, and (for Dropbox) refresh token are
- * persisted in IndexedDB, so a reload does not require reconnecting. Short-lived
- * access tokens stay in memory only.
+ * Each connected account's name, email, and (for Dropbox and OneDrive) refresh
+ * token are persisted in IndexedDB, so a reload does not require reconnecting.
+ * Short-lived access tokens stay in memory only.
  *
  * Google Drive uses the Google Identity Services token model (popup). It issues
  * no refresh token, so a reload re-requests a token silently using the saved
  * email as a hint. The browser may still block that popup if it is not
  * triggered by a click.
- * Dropbox uses OAuth2 Authorization Code with PKCE (full-page redirect).
+ * Dropbox and OneDrive use OAuth2 Authorization Code with PKCE (full-page redirect).
  */
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
@@ -212,24 +218,24 @@ const startDropboxSignIn = async () => {
   return new Promise(() => {});
 };
 
-const readPendingSignIn = () => {
+const readPendingSignIn = pendingKey => {
   try {
-    return JSON.parse(sessionStorage.getItem(DROPBOX_PENDING_KEY) || 'null');
+    return JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
   } catch {
     return null;
   }
 };
 
-/** Returns the Dropbox redirect parameters once, and only if they match a pending sign-in. */
-const readDropboxCallback = () => {
+/** Returns the redirect parameters once, and only if they match a pending sign-in for `pendingKey`. */
+const readSignInCallback = pendingKey => {
   const params = new URLSearchParams(window.location.search);
   const state = params.get('state');
   if (!state || !(params.has('code') || params.has('error'))) return null;
 
-  const pending = readPendingSignIn();
+  const pending = readPendingSignIn(pendingKey);
   if (!pending || pending.state !== state) return null;
 
-  sessionStorage.removeItem(DROPBOX_PENDING_KEY);
+  sessionStorage.removeItem(pendingKey);
   return { code: params.get('code'), error: params.get('error'), pending };
 };
 
@@ -270,6 +276,120 @@ const disconnectDropboxSession = () => {
   dropboxSession.account = null;
 };
 
+const ONEDRIVE_CLIENT_ID = import.meta.env.VITE_ONEDRIVE_CLIENT_ID || '';
+const ONEDRIVE_META_KEY = 'connection:onedrive';
+const ONEDRIVE_PENDING_KEY = 'nostalgic-tunes:onedrive-pending';
+const ONEDRIVE_EXPIRED = 'OneDrive access has expired. Reconnect to keep playing.';
+const oneDriveSession = { token: null, refreshToken: null, expiresAt: 0, connected: false, account: null };
+
+const persistOneDrive = () => setMeta(ONEDRIVE_META_KEY, {
+  account: oneDriveSession.account,
+  refreshToken: oneDriveSession.refreshToken,
+});
+
+const setOneDriveTokens = ({ accessToken, refreshToken, expiresIn }) => {
+  oneDriveSession.token = accessToken;
+  oneDriveSession.refreshToken = refreshToken || oneDriveSession.refreshToken;
+  oneDriveSession.expiresAt = Date.now() + expiresIn * 1000 - EXPIRY_MARGIN_MS;
+};
+
+const oneDriveSessionActive = () => Boolean(
+  oneDriveSession.refreshToken || (oneDriveSession.token && oneDriveSession.expiresAt > Date.now())
+);
+
+const getOneDriveAccessToken = async () => {
+  if (oneDriveSession.token && oneDriveSession.expiresAt > Date.now()) return oneDriveSession.token;
+
+  if (!oneDriveSession.connected) {
+    throw new CloudProviderError('Connect OneDrive to play this song.', 'not-connected');
+  }
+  if (!oneDriveSession.refreshToken) {
+    throw new CloudProviderError(ONEDRIVE_EXPIRED, 'expired');
+  }
+
+  try {
+    const tokens = await refreshOneDriveToken({
+      clientId: ONEDRIVE_CLIENT_ID,
+      refreshToken: oneDriveSession.refreshToken,
+    });
+    setOneDriveTokens(tokens);
+    persistOneDrive().catch(() => {});
+    return tokens.accessToken;
+  } catch (err) {
+    if (err?.code !== 'network') {
+      oneDriveSession.refreshToken = null;
+      persistOneDrive().catch(() => {});
+    }
+    throw new CloudProviderError(ONEDRIVE_EXPIRED, 'expired');
+  }
+};
+
+const refreshOneDriveAccess = async () => {
+  oneDriveSession.token = null;
+  oneDriveSession.expiresAt = 0;
+  return getOneDriveAccessToken();
+};
+
+const oneDrive = createOneDriveProvider({
+  getAccessToken: getOneDriveAccessToken,
+  refreshAccessToken: refreshOneDriveAccess,
+});
+
+/** Redirects to Microsoft. The page leaves, so the returned promise never settles. */
+const startOneDriveSignIn = async () => {
+  if (!ONEDRIVE_CLIENT_ID) {
+    throw new CloudProviderError('OneDrive is not configured. Set VITE_ONEDRIVE_CLIENT_ID and reload.', 'not-configured');
+  }
+
+  const { verifier, challenge } = await createPkcePair();
+  const state = randomToken();
+  const pending = {
+    verifier,
+    state,
+    redirectUri: `${window.location.origin}/`,
+    returnTo: window.location.pathname,
+  };
+
+  sessionStorage.setItem(ONEDRIVE_PENDING_KEY, JSON.stringify(pending));
+  window.location.assign(buildOneDriveAuthorizeUrl({
+    clientId: ONEDRIVE_CLIENT_ID,
+    redirectUri: pending.redirectUri,
+    challenge,
+    state,
+  }));
+
+  return new Promise(() => {});
+};
+
+const completeOneDriveSignIn = async ({ code, error, pending }) => {
+  if (error) {
+    const denied = error === 'access_denied';
+    throw new CloudProviderError(
+      denied ? 'Permission was denied, so OneDrive was not connected.' : 'OneDrive sign-in failed. Try again.',
+      denied ? 'denied' : 'auth'
+    );
+  }
+
+  const tokens = await exchangeOneDriveCode({
+    clientId: ONEDRIVE_CLIENT_ID,
+    code,
+    verifier: pending.verifier,
+    redirectUri: pending.redirectUri,
+  });
+  setOneDriveTokens(tokens);
+
+  return oneDrive.getAccount();
+};
+
+/** Microsoft offers no token revocation for single-page apps, so this clears the local session only. */
+const disconnectOneDriveSession = () => {
+  oneDriveSession.token = null;
+  oneDriveSession.refreshToken = null;
+  oneDriveSession.expiresAt = 0;
+  oneDriveSession.connected = false;
+  oneDriveSession.account = null;
+};
+
 const Context = createContext(null);
 
 export const CloudProvider = ({ children }) => {
@@ -277,13 +397,16 @@ export const CloudProvider = ({ children }) => {
   const toast = useToast();
   const [account, setAccount] = useState(null);
   const [dropboxAccount, setDropboxAccount] = useState(null);
+  const [oneDriveAccount, setOneDriveAccount] = useState(null);
   const [ready, setReady] = useState(false);
   const [sessionActive, setSessionActive] = useState(false);
   const [dropboxActive, setDropboxActive] = useState(false);
+  const [oneDriveActive, setOneDriveActive] = useState(false);
 
   const syncSession = useCallback(() => {
     setSessionActive(Boolean(session.token && session.expiresAt > Date.now()));
     setDropboxActive(dropboxSessionActive());
+    setOneDriveActive(oneDriveSessionActive());
   }, []);
 
   useEffect(() => {
@@ -292,8 +415,8 @@ export const CloudProvider = ({ children }) => {
     restoreGoogleSession();
     syncSession();
 
-    Promise.all([getMeta(META_KEY), getMeta(DROPBOX_META_KEY)])
-      .then(([stored, storedDropbox]) => {
+    Promise.all([getMeta(META_KEY), getMeta(DROPBOX_META_KEY), getMeta(ONEDRIVE_META_KEY)])
+      .then(([stored, storedDropbox, storedOneDrive]) => {
         if (!active) return;
         setAccount(stored?.account || null);
         session.connected = Boolean(stored?.account);
@@ -302,6 +425,11 @@ export const CloudProvider = ({ children }) => {
         dropboxSession.connected = dropboxSession.connected || Boolean(storedDropbox?.account);
         dropboxSession.account = dropboxSession.account || storedDropbox?.account || null;
         dropboxSession.refreshToken = dropboxSession.refreshToken || storedDropbox?.refreshToken || null;
+        setOneDriveAccount(current => current || storedOneDrive?.account || null);
+        oneDriveSession.connected = oneDriveSession.connected || Boolean(storedOneDrive?.account);
+        oneDriveSession.account = oneDriveSession.account || storedOneDrive?.account || null;
+        oneDriveSession.refreshToken = oneDriveSession.refreshToken || storedOneDrive?.refreshToken || null;
+        syncSession();
       })
       .catch(() => {})
       .finally(() => {
@@ -314,7 +442,7 @@ export const CloudProvider = ({ children }) => {
   }, [syncSession]);
 
   useEffect(() => {
-    const callback = readDropboxCallback();
+    const callback = readSignInCallback(DROPBOX_PENDING_KEY);
     if (!callback) return undefined;
 
     completeDropboxSignIn(callback)
@@ -327,6 +455,29 @@ export const CloudProvider = ({ children }) => {
       })
       .catch(err => {
         toast?.error(err.message || 'Could not connect Dropbox.');
+      })
+      .finally(() => {
+        syncSession();
+        navigate(callback.pending.returnTo || '/', { replace: true });
+      });
+
+    return undefined;
+  }, [navigate, syncSession, toast]);
+
+  useEffect(() => {
+    const callback = readSignInCallback(ONEDRIVE_PENDING_KEY);
+    if (!callback) return undefined;
+
+    completeOneDriveSignIn(callback)
+      .then(async info => {
+        oneDriveSession.connected = true;
+        oneDriveSession.account = info;
+        await persistOneDrive();
+        setOneDriveAccount(info);
+        toast?.success('OneDrive connected');
+      })
+      .catch(err => {
+        toast?.error(err.message || 'Could not connect OneDrive.');
       })
       .finally(() => {
         syncSession();
@@ -376,9 +527,17 @@ export const CloudProvider = ({ children }) => {
     await removeMeta(DROPBOX_META_KEY);
   }, [syncSession]);
 
+  const disconnectOneDrive = useCallback(async () => {
+    disconnectOneDriveSession();
+    syncSession();
+    setOneDriveAccount(null);
+    await removeMeta(ONEDRIVE_META_KEY);
+  }, [syncSession]);
+
   /** Resolves a cloud file to an in-memory object URL the caller must revoke. */
   const getPlaybackUrl = useCallback(async song => {
-    const source = song.provider === 'google-drive' ? drive : song.provider === 'dropbox' ? dropbox : null;
+    const sources = { 'google-drive': drive, dropbox, onedrive: oneDrive };
+    const source = Object.hasOwn(sources, song.provider) ? sources[song.provider] : null;
 
     if (!source) {
       throw new CloudProviderError('This song is not from a connected source.', 'unsupported');
@@ -417,9 +576,20 @@ export const CloudProvider = ({ children }) => {
       reconnect: startDropboxSignIn,
       disconnect: disconnectDropbox,
     },
+    onedrive: {
+      provider: oneDrive,
+      configured: Boolean(ONEDRIVE_CLIENT_ID),
+      connected: Boolean(oneDriveAccount),
+      account: oneDriveAccount,
+      sessionActive: oneDriveActive,
+      connect: startOneDriveSignIn,
+      reconnect: startOneDriveSignIn,
+      disconnect: disconnectOneDrive,
+    },
   }), [
     account, sessionActive, connectGoogleDrive, reconnectGoogleDrive, disconnectGoogleDrive,
     dropboxAccount, dropboxActive, disconnectDropbox,
+    oneDriveAccount, oneDriveActive, disconnectOneDrive,
   ]);
 
   const value = useMemo(() => ({

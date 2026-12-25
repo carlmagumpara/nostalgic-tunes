@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FaArrowLeft, FaDropbox, FaFolder, FaGoogleDrive, FaPlay, FaSearch, FaStop } from 'react-icons/fa';
+import { FaArrowLeft, FaDropbox, FaFolder, FaGoogleDrive, FaMicrosoft, FaPlay, FaSearch, FaStop } from 'react-icons/fa';
 import Button from 'src/components/ui/Button';
 import Modal from 'src/components/ui/Modal';
 import Spinner from 'src/components/ui/Spinner';
@@ -27,6 +27,13 @@ const LABELS = {
     root: { id: 'root', name: 'Dropbox' },
     consent: 'Sign in with Dropbox and grant read-only access. You will be redirected to Dropbox and back. The app reads your audio files and never uploads or changes them.',
   },
+  onedrive: {
+    name: 'OneDrive',
+    icon: FaMicrosoft,
+    setupVar: 'VITE_ONEDRIVE_CLIENT_ID',
+    root: { id: 'root', name: 'OneDrive' },
+    consent: 'Sign in with Microsoft and grant read-only access. You will be redirected to Microsoft and back. The app reads your audio files and never uploads or changes them.',
+  },
 };
 
 const RECONNECT_CODES = new Set(['expired', 'not-connected', 'denied', 'auth', 'cancelled', 'blocked']);
@@ -43,9 +50,7 @@ const revokePreview = urlRef => {
 const CloudBrowser = ({ open, onClose }) => {
   const cloud = useCloud();
   const [chosen, setChosen] = useState(null);
-  const providerId = chosen || (cloud.providers.dropbox.connected && !cloud.providers['google-drive'].connected
-    ? 'dropbox'
-    : 'google-drive');
+  const providerId = chosen || Object.keys(LABELS).find(id => cloud.providers[id].connected) || 'google-drive';
 
   return (
     <ProviderBrowser
