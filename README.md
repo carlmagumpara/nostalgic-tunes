@@ -99,9 +99,35 @@ Shortcuts are ignored while typing in a form field.
 
 ## Deployment
 
-The output in `dist/` is a static site. Deploy it to any static host, such as Netlify, Cloudflare Pages, GitHub Pages, or S3. Set `VITE_GOOGLE_CLIENT_ID` at build time, and add the production origin to the OAuth client's *Authorized JavaScript origins*.
+The app is a static site, deployed to **Cloudflare Workers** with static assets. Live: https://nostalgic-tunes.magumparacarlanthony.workers.dev
 
-Client-side routes need a fallback to `index.html`. Configure the host to rewrite unknown paths to `index.html`.
+`wrangler.jsonc` serves `dist/` and falls back to `index.html` for unknown paths (`not_found_handling: "single-page-application"`), so deep links like `/library` and `/playlists/<id>` work on refresh.
+
+### Deploy with Wrangler
+
+```bash
+npx wrangler login          # first time only
+npm run build               # bakes VITE_GOOGLE_CLIENT_ID from .env.local into dist/
+npx wrangler deploy
+```
+
+`VITE_GOOGLE_CLIENT_ID` is read at build time, so rebuild after changing it.
+
+### Authorize the origin with Google
+
+Every origin the app runs on must be listed in the OAuth client's **Authorized JavaScript origins**, or Connect Google Drive fails with an origin error:
+
+- `http://localhost:5173` for local development
+- `https://nostalgic-tunes.magumparacarlanthony.workers.dev` for the Cloudflare deployment
+- Your custom domain, if you add one
+
+### Custom domain
+
+Add a custom domain in the Cloudflare dashboard (*Workers & Pages → nostalgic-tunes → Settings → Domains & Routes*), then add it to the OAuth origins.
+
+### Other hosts
+
+The output in `dist/` works on any static host (Netlify, Cloudflare Pages, GitHub Pages, S3). Configure the host to rewrite unknown paths to `index.html`, and add its origin to the OAuth client.
 
 ## Project structure
 
