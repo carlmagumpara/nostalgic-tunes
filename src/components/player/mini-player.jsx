@@ -142,7 +142,7 @@ const MiniPlayerCard = ({
           className="h-1 overflow-hidden rounded-full bg-ink-700"
         >
           <div
-            className="h-full rounded-full bg-white transition-[width]"
+            className="h-full rounded-full bg-brand-red transition-[width]"
             style={{ width: `${progress}%` }}
           />
         </div>

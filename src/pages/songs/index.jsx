@@ -230,7 +230,7 @@ function MusicList() {
                   <label className="mb-2 flex w-fit cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-400 hover:text-white">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 cursor-pointer rounded border-ink-600 bg-ink-800 accent-brand-300"
+                      className="h-4 w-4 cursor-pointer rounded border-ink-600 bg-ink-800 accent-brand-red"
                       checked={allSelected}
                       onChange={toggleSelectAll}
                     />

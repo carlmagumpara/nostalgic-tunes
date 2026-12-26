@@ -12,6 +12,9 @@
   --color-brand-500: #b0b0b0;
   --color-brand-600: #808080;
   --color-accent-400: #f5f5f5;
+  --color-brand-red: #ff0033;
+  --color-brand-red-hover: #d6002b;
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -32,7 +35,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand-300);
+    outline: 2px solid var(--color-brand-red);
     outline-offset: 2px;
   }
 }
@@ -46,8 +49,8 @@
     border-radius: 999px;
     background: linear-gradient(
       to right,
-      #fff 0%,
-      #fff var(--nt-fill, 0%),
+      var(--color-brand-red) 0%,
+      var(--color-brand-red) var(--nt-fill, 0%),
       var(--color-ink-700) var(--nt-fill, 0%),
       var(--color-ink-700) 100%
     );

@@ -14,6 +14,8 @@ import logo from 'src/assets/logo.png';
 import { useLibrary } from 'src/context/library';
 import { MusicPlayerProvider } from 'src/context/music-player';
 import { useCloud } from 'src/context/cloud';
+import { SiDropbox, SiGoogledrive, SiMicrosoftonedrive } from 'react-icons/si';
+import { PROVIDERS } from 'src/providers/registry';
 import Button from 'src/components/ui/Button';
 import Card from 'src/components/ui/Card';
 import CloudBrowser from 'src/components/cloud/cloud-browser';
@@ -28,6 +30,12 @@ const LINKS = [
   { to: '/cloud', label: 'Cloud Storage', shortLabel: 'Cloud', icon: FaCloud },
   { to: '/settings', label: 'Settings', icon: FaCog },
 ];
+
+const PROVIDER_LOGOS = {
+  'google-drive': SiGoogledrive,
+  dropbox: SiDropbox,
+  onedrive: SiMicrosoftonedrive,
+};
 
 const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
   isActive
@@ -51,11 +59,11 @@ function Wrapper() {
     <MusicPlayerProvider>
       <div className="min-h-screen bg-ink-950">
         <header className="fixed inset-x-0 top-0 z-40 h-16 border-b border-ink-800 bg-ink-950">
-          <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex h-full items-center justify-between gap-4 px-4 sm:px-6">
             <Link to="/" className="group flex items-center gap-3">
               <img src={logo} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-ink-700 transition group-hover:ring-slate-300" />
               <span className="text-sm font-semibold tracking-tight text-white sm:text-base">
-                Nostalgic <span className="text-brand-300">Tunes</span>
+                Nostalgic <span className="text-brand-red">Tunes</span>
               </span>
             </Link>
             <div className="flex items-center gap-3">
@@ -63,15 +71,27 @@ function Wrapper() {
                 <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
                 {tracks.length} song{tracks.length === 1 ? '' : 's'}
               </span>
-              {cloud?.connected ? (
-                <span
-                  className="hidden items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1.5 text-xs text-slate-400 md:flex"
-                  title={cloud.sessionActive ? 'Google Drive is connected' : 'Reconnect Google Drive to play'}
-                >
-                  <FaGoogleDrive size={12} className={cloud.sessionActive ? 'text-slate-300' : 'text-slate-600'} />
-                  {cloud.sessionActive ? 'Drive connected' : 'Reconnect Drive'}
-                </span>
-              ) : null}
+              {PROVIDERS.map(provider => {
+                const Logo = PROVIDER_LOGOS[provider.id];
+                const connection = cloud?.providers?.[provider.id];
+                const connected = Boolean(connection?.connected);
+                const label = connected
+                  ? (connection.sessionActive ? `${provider.name} connected` : `Reconnect ${provider.name}`)
+                  : `${provider.name} not connected`;
+                return (
+                  <span
+                    key={provider.id}
+                    role="status"
+                    aria-label={label}
+                    title={label}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border bg-ink-900 transition ${
+                      connected && connection.sessionActive ? 'border-emerald-500/60 text-emerald-400' : 'border-ink-800 text-slate-600'
+                    }`}
+                  >
+                    {Logo ? <Logo size={15} /> : null}
+                  </span>
+                );
+              })}
               <Button size="sm" onClick={openImport}>
                 <FaGoogleDrive size={14} />
                 <span className="hidden sm:inline">Add music</span>

@@ -4,6 +4,7 @@ import { FaCloud, FaGoogleDrive, FaListUl, FaSearch } from 'react-icons/fa';
 import Button from 'src/components/ui/Button';
 import Card from 'src/components/ui/Card';
 import EmptyState from 'src/components/ui/EmptyState';
+import Shelf from 'src/components/ui/Shelf';
 import SongCard from 'src/components/songs/song-card';
 import MusicItem from 'src/pages/songs/music-item';
 import logo from 'src/assets/logo.png';
@@ -12,16 +13,20 @@ import { useLibrary } from 'src/context/library';
 import { useMusicPlayer } from 'src/context/music-player';
 import { PROVIDERS } from 'src/providers/registry';
 
-const SECTION_SIZE = 6;
+const SECTION_SIZE = 12;
 
 const Section = ({ title, action, children }) => (
-  <section className="mb-8">
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-slate-300">{title}</h2>
+  <section className="mb-12">
+    <div className="mb-5 flex items-end justify-between gap-3">
+      <h2 className="min-w-0 text-2xl font-extrabold tracking-tight text-white">{title}</h2>
       {action}
     </div>
     {children}
   </section>
+);
+
+const SeeAll = ({ to }) => (
+  <Link to={to} className="shrink-0 text-sm font-semibold text-slate-400 transition hover:text-white">See all</Link>
 );
 
 function Home() {
@@ -66,8 +71,8 @@ function Home() {
     return (
       <Card className="p-4 sm:p-6">
         <div className="mb-6">
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Welcome</p>
-          <h1 className="text-2xl font-semibold text-white">Nostalgic Tunes</h1>
+          <p className="text-xs font-medium text-slate-400">Welcome</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Nostalgic Tunes</h1>
         </div>
         <EmptyState
           icon={FaCloud}
@@ -91,13 +96,13 @@ function Home() {
 
   return (
     <div>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <img src={logo} alt="" className="h-14 w-14 rounded-2xl object-cover ring-1 ring-ink-700" />
+          <img src={logo} alt="" className="h-16 w-16 rounded-2xl object-cover ring-1 ring-ink-700" />
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Welcome back</p>
-            <h1 className="text-2xl font-semibold tracking-tight text-white">Your music</h1>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="text-sm font-medium text-slate-400">Welcome back</p>
+            <h1 className="text-3xl font-extrabold tracking-tight text-white">Your music</h1>
+            <p className="mt-1 text-sm text-slate-500">
               {tracks.length} song{tracks.length === 1 ? '' : 's'} · {playlists.length} playlist{playlists.length === 1 ? '' : 's'}
             </p>
           </div>
@@ -110,15 +115,15 @@ function Home() {
         ) : null}
       </div>
 
-      <div className="relative mb-8">
+      <div className="relative mb-10">
         <FaSearch className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={13} />
         <input
           type="search"
           value={term}
           onChange={event => setTerm(event.target.value)}
-          placeholder="Search your library by title, artist, album or genre"
+          placeholder="Search songs, albums, artists, genres"
           aria-label="Search your library"
-          className="w-full rounded-xl border border-ink-700 bg-ink-900 py-3 pl-11 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-slate-400"
+          className="w-full rounded-full border border-ink-700 bg-ink-900 py-3 pl-11 pr-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-slate-400"
         />
       </div>
 
@@ -137,40 +142,38 @@ function Home() {
       ) : (
         <>
           {recentlyPlayed.length ? (
-            <Section title="Recently played" action={<Link to="/recent" className="text-xs text-slate-400 hover:text-white">See all</Link>}>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <Section title="Recently played" action={<SeeAll to="/recent" />}>
+              <Shelf>
                 {recentlyPlayed.map(song => (
                   <SongCard key={song.id} song={song} onPlay={() => playFrom(recentlyPlayed, song)} />
                 ))}
-              </div>
+              </Shelf>
             </Section>
           ) : null}
 
-          <Section title="Recently added" action={<Link to="/library" className="text-xs text-slate-400 hover:text-white">See all</Link>}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <Section title="Recently added" action={<SeeAll to="/library" />}>
+            <Shelf>
               {recentlyAdded.map(song => (
                 <SongCard key={song.id} song={song} onPlay={() => playFrom(recentlyAdded, song)} />
               ))}
-            </div>
+            </Shelf>
           </Section>
 
-          <Section title="Playlists" action={<Link to="/playlists" className="text-xs text-slate-400 hover:text-white">See all</Link>}>
+          <Section title="Playlists" action={<SeeAll to="/playlists" />}>
             {playlists.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {playlists.slice(0, 4).map(list => (
-                  <Link
-                    key={list.id}
-                    to={`/playlists/${list.id}`}
-                    className="flex items-center gap-3 rounded-xl border border-ink-800 bg-ink-900 p-3 transition hover:border-ink-600"
-                  >
-                    <FaListUl className="shrink-0 text-brand-300" size={16} />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-100">{list.name}</p>
-                      <p className="text-xs text-slate-500">{list.trackIds.length} songs</p>
+              <Shelf>
+                {playlists.map(list => (
+                  <Link key={list.id} to={`/playlists/${list.id}`} className="group flex min-w-0 flex-col gap-3">
+                    <div className="flex aspect-square w-full items-center justify-center rounded-2xl bg-gradient-to-br from-ink-700 to-ink-900 ring-1 ring-ink-700 transition group-hover:ring-ink-600">
+                      <FaListUl className="text-slate-300" size={28} />
+                    </div>
+                    <div className="min-w-0 px-0.5">
+                      <p className="truncate text-sm font-semibold text-slate-100">{list.name}</p>
+                      <p className="text-xs text-slate-400">{list.trackIds.length} songs</p>
                     </div>
                   </Link>
                 ))}
-              </div>
+              </Shelf>
             ) : (
               <p className="text-sm text-slate-500">No playlists yet. Create one from the Playlists page.</p>
             )}
@@ -182,9 +185,9 @@ function Home() {
                 <Link
                   key={provider.id}
                   to="/cloud"
-                  className="flex items-center justify-between gap-3 rounded-xl border border-ink-800 bg-ink-900 p-4 transition hover:border-ink-600"
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-ink-900 p-5 transition hover:bg-ink-800"
                 >
-                  <span className="text-sm font-medium text-slate-100">{provider.name}</span>
+                  <span className="text-sm font-semibold text-slate-100">{provider.name}</span>
                   <span className="text-xs text-slate-400">{providerStatus(provider.id)}</span>
                 </Link>
               ))}

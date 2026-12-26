@@ -152,7 +152,7 @@ function MusicItem({
           >
             <input
               type="checkbox"
-              className="h-4 w-4 cursor-pointer rounded border-ink-600 bg-ink-800 accent-brand-300"
+              className="h-4 w-4 cursor-pointer rounded border-ink-600 bg-ink-800 accent-brand-red"
               checked={selected}
               aria-label={`Select ${item.title}`}
               onChange={() => onToggleSelect?.(item)}

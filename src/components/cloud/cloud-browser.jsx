@@ -359,7 +359,7 @@ const ProviderBrowser = ({ providerId, onSwitch, open, onClose }) => {
               <label className="mb-2 flex w-fit cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 cursor-pointer accent-brand-300"
+                  className="h-4 w-4 cursor-pointer accent-brand-red"
                   checked={allInViewSelected}
                   ref={element => { if (element) element.indeterminate = someInViewSelected; }}
                   onChange={toggleSelectAllInView}
@@ -508,7 +508,7 @@ const FileRow = ({
     <li className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition ${selected ? 'bg-ink-800' : 'hover:bg-ink-900'}`}>
       <input
         type="checkbox"
-        className="h-4 w-4 shrink-0 cursor-pointer accent-brand-300 disabled:cursor-not-allowed"
+        className="h-4 w-4 shrink-0 cursor-pointer accent-brand-red disabled:cursor-not-allowed"
         checked={selected}
         disabled={inLibrary}
         onChange={onToggle}
