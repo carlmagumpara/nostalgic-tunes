@@ -132,34 +132,6 @@ const refreshAccessToken = async () => {
   return getAccessToken();
 };
 
-const waitForGoogleIdentity = async (timeoutMs = 10000) => {
-  const started = Date.now();
-  while (!window.google?.accounts?.oauth2) {
-    if (Date.now() - started > timeoutMs) return false;
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  return true;
-};
-
-let googleAutoReconnect = null;
-
-/** Silently requests a Drive token for a saved account after load. Failures are ignored, so the Reconnect button remains. */
-const autoReconnectGoogleDrive = () => {
-  if (!googleAutoReconnect) {
-    googleAutoReconnect = (async () => {
-      if (!CLIENT_ID || !session.connected) return;
-      if (session.token && session.expiresAt > Date.now()) return;
-      if (!await waitForGoogleIdentity()) return;
-      await requestAccessToken('', session.hint);
-    })()
-      .catch(() => {})
-      .finally(() => {
-        googleAutoReconnect = null;
-      });
-  }
-  return googleAutoReconnect;
-};
-
 const drive = createGoogleDriveProvider({ getAccessToken, refreshAccessToken });
 
 const DROPBOX_APP_KEY = import.meta.env.VITE_DROPBOX_APP_KEY || '';
@@ -460,7 +432,6 @@ export const CloudProvider = ({ children }) => {
         syncSession();
 
         Promise.allSettled([
-          autoReconnectGoogleDrive(),
           dropboxSession.refreshToken ? getDropboxAccessToken() : null,
           oneDriveSession.refreshToken ? getOneDriveAccessToken() : null,
         ]).then(syncSession);
