@@ -75,7 +75,7 @@ The client ID is public. OneDrive uses PKCE with the SPA platform, so **there is
 
 - Sign-in uses OAuth2 Authorization Code with PKCE and requests offline access. The browser is redirected to Dropbox and returned to the app's root URL, where the code is exchanged for tokens.
 - The refresh token is saved in IndexedDB with the account record, so the app stays connected across reloads. The short-lived access token (about four hours) is kept in memory and renewed with the refresh token. If Dropbox rejects the refresh token, the saved token is cleared and you are asked to reconnect. Network errors do not clear it.
-- Google Drive issues no refresh token in this flow. The access token (about one hour) is kept in `sessionStorage`, so a page refresh in the same tab keeps you connected until it expires. Closing the tab clears it. After expiry, the app requests a new token when you play, using your saved email as a hint. Browsers may block that popup if it is not triggered by a click, in which case you reconnect once from Settings. After a page load with no token in `sessionStorage`, the app does not reconnect automatically; click Reconnect to play.
+- Google Drive issues no refresh token in this flow. The access token (about one hour) is kept in `sessionStorage`, so a page refresh in the same tab keeps you connected until it expires. Closing the tab clears it. When a saved Google Drive session has expired (on load or during a request), a floating alert pops up with a **Reconnect** button; the click triggers Google sign-in with your saved email as a hint so browsers do not block the popup. You can also dismiss the alert and reconnect later from *Cloud Storage* or Settings. After a page load with no token in `sessionStorage`, the app does not reconnect automatically; use the alert or click Reconnect to play.
 - The PKCE verifier and state live in `sessionStorage` only for the duration of the redirect.
 
 ## How it works
@@ -183,7 +183,7 @@ tests/            node:test unit tests for helpers, the Drive adapter, and playl
 - Refresh tokens are stored in browser IndexedDB, so anyone with access to this browser profile can use the saved Dropbox or OneDrive connection. Disconnect them on shared computers.
 - OneDrive disconnect is local only. The grant stays in the Microsoft account until you remove it there (see OneDrive setup).
 - OneDrive playback and tag reading go through Graph's `/content` endpoint, which redirects to a pre-authenticated download URL. Browser CORS for that redirect and for `Range` requests has not been verified against a live Microsoft account. If playback or tags fail, check the browser console for a blocked request.
-- Google's silent token renewal during playback, after the one-hour token expires, can be blocked by the browser's popup blocker. In that case reconnect once from Settings.
+- Google's silent token renewal during playback, after the one-hour token expires, can be blocked by the browser's popup blocker. In that case use the **Reconnect** button in the expired-session alert (or reconnect from *Cloud Storage*).
 - Dropbox's Range support on downloads and browser CORS for `Range` and `Dropbox-API-Arg` have not been verified against a live account. If tags stop loading, check the browser console for a blocked preflight.
 - Playback is full-file, not streamed. Large files take longer to start.
 - Library data is per browser. There is no sync between devices.

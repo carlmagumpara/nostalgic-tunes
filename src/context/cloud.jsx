@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ReconnectAlert from 'src/components/cloud/reconnect-alert';
 import { createGoogleDriveProvider, CloudProviderError } from 'src/providers/google-drive';
+import { createGoogleSession } from 'src/providers/google-session';
 import { createDropboxProvider } from 'src/providers/dropbox';
 import {
   buildAuthorizeUrl,
@@ -27,7 +29,8 @@ import { useToast } from 'src/context/toast';
  * Google Drive uses the Google Identity Services token model (popup). It issues
  * no refresh token, so a reload re-requests a token silently using the saved
  * email as a hint. The browser may still block that popup if it is not
- * triggered by a click.
+ * triggered by a click. When a saved Google session has expired, a floating
+ * alert offers a click-driven Reconnect button.
  * Dropbox and OneDrive use OAuth2 Authorization Code with PKCE (full-page redirect).
  */
 
@@ -36,37 +39,12 @@ const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const META_KEY = 'connection:google-drive';
 const EXPIRY_MARGIN_MS = 60 * 1000;
 
-const session = { token: null, expiresAt: 0, connected: false, hint: '' };
-const GOOGLE_SESSION_KEY = 'nostalgic-tunes:google-session';
-
-/* The access token is kept in sessionStorage so a page refresh in the same tab keeps it. */
-const saveGoogleSession = () => {
-  try {
-    sessionStorage.setItem(GOOGLE_SESSION_KEY, JSON.stringify({ token: session.token, expiresAt: session.expiresAt }));
-  } catch {
-    // Storage unavailable: the token stays in memory only.
-  }
+const googleExpiryListeners = new Set();
+const subscribeGoogleExpiry = listener => {
+  googleExpiryListeners.add(listener);
+  return () => googleExpiryListeners.delete(listener);
 };
-
-const clearGoogleSession = () => {
-  try {
-    sessionStorage.removeItem(GOOGLE_SESSION_KEY);
-  } catch {
-    // Nothing was stored.
-  }
-};
-
-const restoreGoogleSession = () => {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(GOOGLE_SESSION_KEY) || 'null');
-    if (saved?.token && saved.expiresAt > Date.now()) {
-      session.token = saved.token;
-      session.expiresAt = saved.expiresAt;
-    }
-  } catch {
-    // Unreadable entry: ignore it and reconnect normally.
-  }
-};
+const notifyGoogleExpired = () => googleExpiryListeners.forEach(listener => listener());
 
 const errorFromGis = error => {
   if (error?.type === 'popup_closed') {
@@ -78,7 +56,7 @@ const errorFromGis = error => {
   return new CloudProviderError('Google sign-in failed. Try again.', 'auth');
 };
 
-const requestAccessToken = (prompt, hint = '') => new Promise((resolve, reject) => {
+const requestGisToken = (prompt, hint = '') => new Promise((resolve, reject) => {
   const oauth2 = window.google?.accounts?.oauth2;
 
   if (!oauth2) {
@@ -101,10 +79,7 @@ const requestAccessToken = (prompt, hint = '') => new Promise((resolve, reject) 
         return;
       }
 
-      session.token = response.access_token;
-      session.expiresAt = Date.now() + (Number(response.expires_in) || 3600) * 1000 - EXPIRY_MARGIN_MS;
-      saveGoogleSession();
-      resolve(response.access_token);
+      resolve(response);
     },
     error_callback: error => reject(errorFromGis(error)),
   });
@@ -112,27 +87,15 @@ const requestAccessToken = (prompt, hint = '') => new Promise((resolve, reject) 
   client.requestAccessToken(hint ? { prompt, hint } : { prompt });
 });
 
-const getAccessToken = async () => {
-  if (session.token && session.expiresAt > Date.now()) return session.token;
+const googleSession = createGoogleSession({
+  requestAccessToken: requestGisToken,
+  onExpired: notifyGoogleExpired,
+});
 
-  if (!session.connected) {
-    throw new CloudProviderError('Connect Google Drive to play this song.', 'not-connected');
-  }
-
-  // Silent refresh: succeeds without a popup when the user already granted access.
-  try {
-    return await requestAccessToken('', session.hint);
-  } catch {
-    throw new CloudProviderError('Google Drive access has expired. Reconnect to keep playing.', 'expired');
-  }
-};
-
-const refreshAccessToken = async () => {
-  session.token = null;
-  return getAccessToken();
-};
-
-const drive = createGoogleDriveProvider({ getAccessToken, refreshAccessToken });
+const drive = createGoogleDriveProvider({
+  getAccessToken: googleSession.getAccessToken,
+  refreshAccessToken: googleSession.refreshAccessToken,
+});
 
 const DROPBOX_APP_KEY = import.meta.env.VITE_DROPBOX_APP_KEY || '';
 const DROPBOX_META_KEY = 'connection:dropbox';
@@ -402,9 +365,11 @@ export const CloudProvider = ({ children }) => {
   const [sessionActive, setSessionActive] = useState(false);
   const [dropboxActive, setDropboxActive] = useState(false);
   const [oneDriveActive, setOneDriveActive] = useState(false);
+  const [alertDismissed, setAlertDismissed] = useState(false);
+  const wasActiveRef = useRef(false);
 
   const syncSession = useCallback(() => {
-    setSessionActive(Boolean(session.token && session.expiresAt > Date.now()));
+    setSessionActive(googleSession.isActive());
     setDropboxActive(dropboxSessionActive());
     setOneDriveActive(oneDriveSessionActive());
   }, []);
@@ -412,15 +377,15 @@ export const CloudProvider = ({ children }) => {
   useEffect(() => {
     let active = true;
 
-    restoreGoogleSession();
+    googleSession.restore();
     syncSession();
 
     Promise.all([getMeta(META_KEY), getMeta(DROPBOX_META_KEY), getMeta(ONEDRIVE_META_KEY)])
       .then(([stored, storedDropbox, storedOneDrive]) => {
         if (!active) return;
         setAccount(stored?.account || null);
-        session.connected = Boolean(stored?.account);
-        session.hint = stored?.account?.email || '';
+        googleSession.state.connected = Boolean(stored?.account);
+        googleSession.state.hint = stored?.account?.email || '';
         setDropboxAccount(current => current || storedDropbox?.account || null);
         dropboxSession.connected = dropboxSession.connected || Boolean(storedDropbox?.account);
         dropboxSession.account = dropboxSession.account || storedDropbox?.account || null;
@@ -445,6 +410,18 @@ export const CloudProvider = ({ children }) => {
       active = false;
     };
   }, [syncSession]);
+
+  // A previously connected Google account with no active token means the
+  // session expired (or was left in another tab). Prompt to reconnect.
+  useEffect(() => subscribeGoogleExpiry(() => {
+    setAlertDismissed(false);
+    syncSession();
+  }), [syncSession]);
+
+  useEffect(() => {
+    if (wasActiveRef.current && !sessionActive) setAlertDismissed(false);
+    wasActiveRef.current = sessionActive;
+  }, [sessionActive]);
 
   useEffect(() => {
     const callback = readSignInCallback(DROPBOX_PENDING_KEY);
@@ -497,29 +474,26 @@ export const CloudProvider = ({ children }) => {
       throw new CloudProviderError('Google Drive is not configured. Set VITE_GOOGLE_CLIENT_ID and reload.', 'not-configured');
     }
 
-    await requestAccessToken('consent');
-    session.connected = true;
+    await googleSession.request('consent');
+    googleSession.state.connected = true;
     syncSession();
 
     const info = await drive.getAccount();
-    session.hint = info.email || '';
+    googleSession.state.hint = info.email || '';
     await setMeta(META_KEY, { account: info });
     setAccount(info);
     return info;
   }, [syncSession]);
 
   const disconnectGoogleDrive = useCallback(async () => {
-    const token = session.token;
+    const token = googleSession.state.token;
 
     if (token && window.google?.accounts?.oauth2) {
       window.google.accounts.oauth2.revoke(token, () => {});
     }
 
-    session.token = null;
-    session.expiresAt = 0;
-    session.connected = false;
-    session.hint = '';
-    clearGoogleSession();
+    googleSession.disconnect();
+    setAlertDismissed(false);
     setSessionActive(false);
     setAccount(null);
     await removeMeta(META_KEY);
@@ -556,7 +530,7 @@ export const CloudProvider = ({ children }) => {
   }, [syncSession]);
 
   const reconnectGoogleDrive = useCallback(async () => {
-    await requestAccessToken('', session.hint);
+    await googleSession.request('', googleSession.state.hint);
     syncSession();
   }, [syncSession]);
 
@@ -614,7 +588,19 @@ export const CloudProvider = ({ children }) => {
     disconnectGoogleDrive, getPlaybackUrl,
   ]);
 
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const showReconnectAlert = ready && Boolean(account) && !sessionActive && !alertDismissed;
+
+  return (
+    <Context.Provider value={value}>
+      {children}
+      {showReconnectAlert ? (
+        <ReconnectAlert
+          onReconnect={reconnectGoogleDrive}
+          onDismiss={() => setAlertDismissed(true)}
+        />
+      ) : null}
+    </Context.Provider>
+  );
 };
 
 export const useCloud = () => useContext(Context);
